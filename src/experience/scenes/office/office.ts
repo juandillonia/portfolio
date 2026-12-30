@@ -148,7 +148,7 @@ export class Office implements Stage {
 			// El frasco cuelga de un grupo propio que lo hace flotar.
 			const holder = new THREE.Group()
 			holder.add(vial.object)
-			makeLevitable(holder, 0.25)
+			makeLevitable(holder, 0.45)
 			this.scene.add(holder)
 		})
 	}

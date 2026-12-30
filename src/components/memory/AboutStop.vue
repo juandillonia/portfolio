@@ -2,6 +2,7 @@
 import { useJourney } from '../../composables/use-journey'
 import { useLanguage } from '../../composables/use-language'
 import { cvUrl } from '../../content/api'
+import { PHOTO_URL } from '../../content/photo'
 import '../../styles/stop.css'
 
 /** 0: quién soy. 1: habilidades. 2: formación. */
@@ -13,8 +14,21 @@ const { language, text, translate } = useLanguage()
 
 <template>
 	<article v-if="stop === 0" class="stop">
-		<h2 class="stop__title">{{ portfolio.profile.name }}</h2>
-		<p class="stop__lead">{{ translate(portfolio.profile.role) }}</p>
+		<header class="about__header">
+			<img
+				class="about__photo"
+				:src="PHOTO_URL"
+				:alt="portfolio.profile.name"
+				width="200"
+				height="200"
+			/>
+			<div>
+				<h2 class="stop__title">{{ portfolio.profile.name }}</h2>
+				<p class="stop__lead">
+					{{ translate(portfolio.profile.role) }}
+				</p>
+			</div>
+		</header>
 		<p class="stop__text">{{ translate(portfolio.profile.summary) }}</p>
 		<p class="stop__text">{{ translate(portfolio.profile.about) }}</p>
 		<p class="stop__meta">
@@ -23,7 +37,7 @@ const { language, text, translate } = useLanguage()
 		</p>
 		<div class="about__links">
 			<a
-				class="silver-button"
+				class="ink-button"
 				:href="portfolio.profile.linkedin"
 				target="_blank"
 				rel="noopener"
@@ -32,7 +46,7 @@ const { language, text, translate } = useLanguage()
 			</a>
 			<a
 				v-if="loaded?.isOnline"
-				class="silver-button"
+				class="ink-button"
 				:href="cvUrl(language)"
 			>
 				{{ text.downloadCv }}
@@ -63,6 +77,19 @@ const { language, text, translate } = useLanguage()
 </template>
 
 <style scoped>
+.about__header {
+	display: flex;
+	align-items: center;
+	gap: 1.25rem;
+}
+
+.about__photo {
+	width: clamp(5.5rem, 9vw, 8rem);
+	height: auto;
+	border: 3px solid var(--sepia);
+	border-radius: 50%;
+}
+
 .about__links {
 	display: flex;
 	flex-wrap: wrap;
@@ -72,6 +99,5 @@ const { language, text, translate } = useLanguage()
 .about__skills {
 	display: grid;
 	gap: 1.1rem;
-	max-width: 58ch;
 }
 </style>

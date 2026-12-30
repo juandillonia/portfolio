@@ -12,11 +12,17 @@ const PALETTES = [
 	['#123528', '#c9b06a'],
 	['#3a2a10', '#e0b95c'],
 ] as const
+/** Parte de la tela que se ve mientras está enrollado. */
+const ROLLED = 0.5
 
 /** Estandarte de tela que flota en el salón con el nombre de la empresa. */
 export class Banner {
 	readonly object: THREE.Mesh
-	isActive = false
+	isOpen = false
+	isHovered = false
+	private wind = 0
+	private windPoint = new THREE.Vector2(0.5, 0.5)
+	private surface = new THREE.Plane()
 	private material: THREE.ShaderMaterial
 
 	constructor(company: string, index: number) {
@@ -30,6 +36,9 @@ export class Banner {
 				light: magic.light,
 				seed: { value: index * 2.3 },
 				awake: { value: 0 },
+				unrolled: { value: ROLLED },
+				wind: { value: 0 },
+				windPoint: { value: this.windPoint },
 			},
 		})
 		this.object = new THREE.Mesh(
@@ -39,9 +48,38 @@ export class Banner {
 	}
 
 	update(dt: number) {
-		const awake = this.material.uniforms.awake!
-		const target = this.isActive ? 1 : 0
-		awake.value = THREE.MathUtils.damp(awake.value, target, 3, dt)
+		const { awake, unrolled, wind } = this.material.uniforms
+		const approach = (uniform: THREE.IUniform, to: number, pace: number) =>
+			(uniform.value = THREE.MathUtils.damp(uniform.value, to, pace, dt))
+
+		const glow = this.isOpen ? 1 : this.isHovered ? 0.75 : 0.35
+		approach(awake!, glow, 4)
+		// Apuntarle lo desenrolla un poco; tocarlo, del todo.
+		const length = this.isOpen ? 1 : ROLLED + (this.isHovered ? 0.1 : 0)
+		approach(unrolled!, length, this.isOpen ? 1.8 : 3)
+		this.wind = THREE.MathUtils.damp(this.wind, 0, 1.5, dt)
+		approach(wind!, this.wind, 6)
+	}
+
+	/** Viento de la varita en el punto de la tela al que apunta. */
+	blow(ray: THREE.Ray) {
+		const normal = this.object.getWorldDirection(new THREE.Vector3())
+		this.surface.setFromNormalAndCoplanarPoint(normal, this.object.position)
+		const hit = ray.intersectPlane(this.surface, new THREE.Vector3())
+		if (!hit) return
+		const local = this.object.worldToLocal(hit)
+		this.windPoint.set(local.x / WIDTH + 0.5, local.y / HEIGHT + 0.5)
+		const isOnCloth =
+			Math.abs(local.x) < WIDTH / 2 && Math.abs(local.y) < HEIGHT / 2
+		if (isOnCloth) this.wind = 1
+	}
+
+	/** Toma de frente, a cierta distancia. */
+	closeShot(distance: number) {
+		const target = this.object.position.clone()
+		const facing = this.object.getWorldDirection(new THREE.Vector3())
+		const position = target.clone().addScaledVector(facing, distance)
+		return { position: position.setY(2.5), target }
 	}
 }
 

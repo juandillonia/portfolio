@@ -39,6 +39,7 @@ export class SpellCaster {
 
 	cast(spell: SpellId) {
 		this.flash(FLASH_COLORS[spell])
+		this.audio.speak(spell)
 		this.effects[spell]()
 	}
 

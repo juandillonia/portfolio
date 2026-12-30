@@ -1,4 +1,9 @@
-/** Efectos disponibles. Todo se sintetiza: no hay archivos de audio. */
+import { SPELLS, type SpellId } from '../spells/spells'
+
+/** Voces de los hechizos: un archivo por hechizo en `public/voces`. */
+const VOICES = `${import.meta.env.BASE_URL}voces`
+
+/** Efectos disponibles. Se sintetizan: no usan archivos de audio. */
 export type SoundName =
 	| 'glass'
 	| 'pour'
@@ -40,6 +45,7 @@ export class AudioEngine {
 	private reverb!: ConvolverNode
 	private noise!: AudioBuffer
 	private melodyTimer = 0
+	private voices = new Map<SpellId, AudioBuffer>()
 
 	/** Los navegadores solo permiten sonido después de un clic. */
 	setMuted(muted: boolean) {
@@ -54,6 +60,32 @@ export class AudioEngine {
 	play(name: SoundName) {
 		if (this.isMuted || !this.context) return
 		this.recipes[name]()
+	}
+
+	/** Pronuncia el hechizo, con el eco del castillo. */
+	speak(spell: SpellId) {
+		const voice = this.voices.get(spell)
+		if (this.isMuted || !this.context || !voice) return
+		const source = this.context.createBufferSource()
+		source.buffer = voice
+		const echo = this.context.createGain()
+		echo.gain.value = 0.35
+		source.connect(this.output)
+		source.connect(echo).connect(this.reverb)
+		source.start()
+	}
+
+	private async loadVoices() {
+		const download = async (id: SpellId) => {
+			const response = await fetch(`${VOICES}/${id}.mp3`)
+			const data = await response.arrayBuffer()
+			this.voices.set(id, await this.context!.decodeAudioData(data))
+			// Lumos se lanza al entrar, antes de que su voz esté lista.
+			if (id === 'lumos') this.speak(id)
+		}
+		// Si falta una voz, el hechizo funciona igual, en silencio.
+		const downloads = SPELLS.map(({ id }) => download(id))
+		await Promise.allSettled(downloads)
 	}
 
 	private recipes: Record<SoundName, () => void> = {
@@ -138,6 +170,7 @@ export class AudioEngine {
 		this.reverb.connect(this.output)
 		this.startWind()
 		this.scheduleMelody()
+		void this.loadVoices()
 	}
 
 	/** Eco de una sala de piedra: ruido que se apaga en tres segundos. */

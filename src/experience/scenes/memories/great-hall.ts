@@ -17,16 +17,21 @@ const HALL_WIDTH = 13
 const WALL_HEIGHT = 8.5
 const ROOF_PEAK = 13
 /** Distancia entre un estandarte y el siguiente. */
-const STOP_SPACING = 9
+const STOP_SPACING = 5.5
+/** Los estandartes cuelgan a un lado y al otro, girados hacia el medio. */
+const BANNER_SIDE = 2.1
+const BANNER_TURN = 0.38
+const BANNER_HEIGHT = 3.1
 const BAY_LENGTH = 4.5
 /** La cámara se queda a esta distancia del estandarte. */
-const VIEW_DISTANCE = 6.2
+const VIEW_DISTANCE = 5.4
 
 /** Recuerdo de la experiencia laboral: un estandarte por cada trabajo. */
 export class GreatHall implements MemoryWorld {
 	readonly scene = new THREE.Scene()
-	readonly stops: number
+	readonly hotspots: THREE.Vector3[]
 
+	private stops: number
 	private banners: Banner[]
 	private candles: Candles
 	private travelingLights = new THREE.Group()
@@ -50,36 +55,56 @@ export class GreatHall implements MemoryWorld {
 		this.candles = this.buildFloatingCandles()
 		this.banners = experiences.map((job, index) => {
 			const banner = new Banner(job.company, index)
-			banner.object.position.set(0, 3.1, this.stopZ(index))
+			const side = index % 2 ? 1 : -1
+			banner.object.position.set(
+				side * BANNER_SIDE,
+				BANNER_HEIGHT,
+				-index * STOP_SPACING,
+			)
+			banner.object.rotation.y = -side * BANNER_TURN
 			this.scene.add(banner.object)
 			return banner
 		})
+		this.hotspots = this.banners.map(({ object }) =>
+			object.position.clone().setY(BANNER_HEIGHT + 0.6),
+		)
 		this.addLights()
 		this.dimmer = new LightDimmer(this.scene)
 	}
 
-	placeCamera(camera: THREE.PerspectiveCamera, progress: number) {
-		const z = this.stopZ(progress) + VIEW_DISTANCE
-		this.travelingLights.position.z = this.stopZ(progress)
-		// Entre paradas la cámara se abre para esquivar el estandarte.
-		const between = Math.sin((progress % 1) * Math.PI)
-		const side = Math.floor(progress) % 2 ? -1 : 1
-		camera.position.set(side * between * 3.1, 2.3 + between * 0.5, z)
-		camera.lookAt(side * between * 0.8, 3.15, z - VIEW_DISTANCE)
+	exploreShot(progress: number) {
+		const z = -progress * STOP_SPACING
+		return {
+			position: new THREE.Vector3(0, 2.2, z + 8),
+			target: new THREE.Vector3(0, 2.9, z - 3),
+		}
 	}
 
-	setActiveStop(index: number) {
-		this.banners.forEach((banner, i) => (banner.isActive = i === index))
+	stopShot(index: number) {
+		return this.banners[index]!.closeShot(VIEW_DISTANCE)
+	}
+
+	open(index: number | null) {
+		this.banners.forEach((banner, i) => (banner.isOpen = i === index))
+	}
+
+	hover(index: number | null) {
+		this.banners.forEach((banner, i) => (banner.isHovered = i === index))
+	}
+
+	/** La varita levanta viento y la tela se hunde donde apunta. */
+	wave(ray: THREE.Ray) {
+		for (const banner of this.banners) banner.blow(ray)
+	}
+
+	followCamera(camera: THREE.PerspectiveCamera) {
+		this.travelingLights.position.z = camera.position.z - 6
 	}
 
 	update(dt: number) {
 		this.dimmer.update()
 		this.candles.update()
 		for (const banner of this.banners) banner.update(dt)
-	}
-
-	private stopZ(index: number) {
-		return -index * STOP_SPACING
 	}
 
 	private get centerZ() {

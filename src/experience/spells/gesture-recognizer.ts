@@ -9,7 +9,9 @@ const SAMPLES = 48
 /** Trazos más cortos que esto (en píxeles) son clics, no hechizos. */
 const MIN_LENGTH = 110
 /** Distancia media máxima para aceptar un gesto (0 = idéntico). */
-const MAX_DISTANCE = 0.2
+const MAX_DISTANCE = 0.24
+/** Un trazo casi recto, en cualquier dirección, es siempre Accio. */
+const STRAIGHTNESS = 0.94
 /** Más finito que esta proporción, se lo trata como una línea recta. */
 const LINE_RATIO = 0.22
 
@@ -25,18 +27,22 @@ const templates = SPELLS.map(({ id, gesture }) => ({
 export function recognizeGesture(stroke: Point[]): SpellId | null {
 	if (strokeLength(stroke) < MIN_LENGTH) return null
 
+	if (isStraight(stroke)) return 'accio'
+
 	const drawn = normalize(stroke)
 	const isLoop = isClosed(stroke)
 	let best: SpellId | null = null
 	let bestDistance = MAX_DISTANCE
 
 	for (const { id, points } of templates) {
-		const template = isLoop ? alignStart(points, drawn) : points
-		// Un gesto cerrado vale hacia cualquiera de los dos lados.
-		const candidates = isLoop
-			? [template, alignStart([...points].reverse(), drawn)]
-			: [template]
-		for (const candidate of candidates) {
+		// Vale empezar por cualquiera de las dos puntas.
+		const candidates = [points, [...points].reverse()]
+		// La onda también vale si empieza bajando.
+		if (id === 'leviosa') {
+			candidates.push(...candidates.map(flipUpsideDown))
+		}
+		for (const points of candidates) {
+			const candidate = isLoop ? alignStart(points, drawn) : points
 			const distance = averageDistance(drawn, candidate)
 			if (distance < bestDistance) {
 				bestDistance = distance
@@ -51,10 +57,19 @@ function distanceBetween(a: Point, b: Point) {
 	return Math.hypot(a.x - b.x, a.y - b.y)
 }
 
-function strokeLength(points: Point[]) {
+export function strokeLength(points: Point[]) {
 	return points
 		.slice(1)
 		.reduce((sum, point, i) => sum + distanceBetween(points[i]!, point), 0)
+}
+
+function isStraight(points: Point[]) {
+	const reach = distanceBetween(points[0]!, points.at(-1)!)
+	return reach > strokeLength(points) * STRAIGHTNESS
+}
+
+function flipUpsideDown(points: Point[]) {
+	return points.map(({ x, y }) => ({ x, y: -y }))
 }
 
 function isClosed(points: Point[]) {

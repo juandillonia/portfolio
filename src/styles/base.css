@@ -29,7 +29,7 @@ body {
 	margin: 0;
 	background: var(--ink);
 	color: var(--silver);
-	font: 400 1.125rem/1.55 var(--font-body);
+	font: 400 1.2rem/1.5 var(--font-body);
 	-webkit-font-smoothing: antialiased;
 }
 
@@ -95,12 +95,12 @@ a {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.6em;
-	min-height: 2.75rem;
-	padding: 0.45rem 1.25rem;
+	min-height: 3rem;
+	padding: 0.45rem 1.4rem;
 	border: 1px solid rgb(156 199 240 / 45%);
 	border-radius: 999px;
-	background: rgb(10 20 30 / 55%);
-	font-size: 1.05rem;
+	background: rgb(5 11 17 / 78%);
+	font-size: 1.2rem;
 	white-space: nowrap;
 	text-decoration: none;
 	transition:
@@ -113,6 +113,47 @@ a {
 	border-color: var(--moon);
 	background: rgb(40 70 100 / 45%);
 	box-shadow: 0 0 1.6rem rgb(120 180 240 / 30%);
+}
+
+/* Botón de tinta, para usar sobre pergamino. */
+.ink-button {
+	display: inline-flex;
+	align-items: center;
+	min-height: 3rem;
+	padding: 0.4rem 1.4rem;
+	border-radius: 999px;
+	background: var(--sepia);
+	color: #f6e9c8;
+	font-size: 1.2rem;
+	font-weight: 500;
+	text-decoration: none;
+	transition: background 0.3s;
+}
+
+.ink-button:hover {
+	background: var(--wax);
+}
+
+/* Cartel sobre la escena: fondo oscuro para que siempre se lea. */
+.label {
+	padding: 0.4rem 1.1rem 0.5rem;
+	border-radius: 999px;
+	background: rgb(5 11 17 / 78%);
+	box-shadow: 0 0 1.4rem 0.3rem rgb(5 11 17 / 55%);
+	color: #f2f7fb;
+	font-size: 1.3rem;
+	font-weight: 500;
+	line-height: 1.25;
+	white-space: nowrap;
+	transition:
+		background 0.3s,
+		box-shadow 0.3s;
+}
+
+button.label:hover,
+button.label:focus-visible {
+	background: rgb(32 62 94 / 92%);
+	box-shadow: 0 0 1.8rem 0.4rem rgb(120 180 240 / 45%);
 }
 
 .fade-enter-active,

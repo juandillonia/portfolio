@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { createFireLight, LightDimmer } from '../../core/lights'
+import { makeLevitable } from '../../core/levitation'
 import { magic } from '../../core/magic'
 import type { MaterialForge } from '../../core/materials'
 import { createRandom } from '../../core/random'
@@ -17,30 +18,56 @@ import mirrorFrag from '../../shaders/memories/mirror.frag.glsl?raw'
 import plainVert from '../../shaders/memories/plain.vert.glsl?raw'
 import starsFrag from '../../shaders/memories/stars.frag.glsl?raw'
 import starsVert from '../../shaders/memories/stars.vert.glsl?raw'
+import { Armillary } from '../office/furniture'
+import { PHOTO_URL } from '../../../content/photo'
 import type { MemoryWorld } from '../stage'
+import { MagicBook } from './magic-book'
 
 const MIRROR_WIDTH = 1.9
 const MIRROR_HEIGHT = 3.7
 const MIRROR_BASE = 0.55
 const MIRROR_Z = -2.6
-/** Paradas: quién soy, habilidades y formación. */
-const STOPS = 3
+/** Qué abre cada parada. */
+const MIRROR_STOP = 0
 const SKILLS_STOP = 1
+const STUDIES_STOP = 2
+/** Qué tan cerca de una estrella hay que apuntar para nombrarla. */
+const STAR_REACH = 0.13
 
 /** Recuerdo "sobre mí": un espejo que muestra algo más que el reflejo. */
 export class MirrorRoom implements MemoryWorld {
 	readonly scene = new THREE.Scene()
-	readonly stops = STOPS
+	readonly hotspots = [
+		new THREE.Vector3(0, 2.5, MIRROR_Z + 0.2),
+		new THREE.Vector3(-2.1, 1.75, -0.3),
+		new THREE.Vector3(2.1, 1.75, -0.3),
+	]
+
+	/** El cartel del espejo va al pie, para no tapar la cara. */
+	readonly labels = [
+		new THREE.Vector3(0, 0.75, MIRROR_Z + 0.2),
+		...this.hotspots.slice(1),
+	]
 
 	private dimmer: LightDimmer
 	/** 0 = solo niebla, 1 = la constelación de habilidades completa. */
 	private reveal = { value: 0 }
-	private isRevealing = false
+	private openStop: number | null = null
+	private hoveredStop: number | null = null
+	private armillary = new Armillary()
+	private studies: MagicBook
+	private stars: THREE.Vector3[] = []
+	/** Cuánto se formó la foto dentro del espejo. */
+	private face = { value: 0 }
+	/** Onda en el vidrio: punto tocado y fuerza. */
+	private ripple = { value: new THREE.Vector3(0.5, 0.5, 0) }
+	private glass = new THREE.Plane(new THREE.Vector3(0, 0, 1), -MIRROR_Z)
 
 	constructor(
 		private forge: MaterialForge,
 		environment: THREE.Texture,
 		skillCount: number,
+		studiesTitle: string,
 	) {
 		this.scene.background = new THREE.Color(0x020306)
 		this.scene.fog = new THREE.FogExp2(0x070a12, 0.05)
@@ -51,6 +78,11 @@ export class MirrorRoom implements MemoryWorld {
 		this.buildMirror()
 		this.buildConstellation(skillCount)
 		this.buildCandles()
+		this.studies = new MagicBook(studiesTitle, 4)
+		this.studies.object.position.copy(this.hotspots[STUDIES_STOP]!)
+		this.studies.object.rotation.y = -0.5
+		this.buildPedestal()
+		this.scene.add(this.studies.object)
 		this.scene.add(
 			new THREE.HemisphereLight(0x3b4c74, 0x2a1609, 0.8),
 			createFireLight(-2.6, 1.9, -0.9, 14, 9),
@@ -60,26 +92,88 @@ export class MirrorRoom implements MemoryWorld {
 		this.dimmer = new LightDimmer(this.scene)
 	}
 
-	placeCamera(camera: THREE.PerspectiveCamera, progress: number) {
-		const closeness = Math.sin((progress / (STOPS - 1)) * Math.PI)
-		const side = progress - 1
-		camera.position.set(side * 1.5, 1.9, 4.3 - closeness * 1.5)
-		camera.lookAt(0, 2.15, MIRROR_Z)
+	exploreShot(progress: number) {
+		return {
+			position: new THREE.Vector3((progress - 1) * 0.6, 1.9, 5),
+			target: new THREE.Vector3(0, 2, MIRROR_Z),
+		}
 	}
 
-	setActiveStop(index: number) {
-		this.isRevealing = index === SKILLS_STOP
+	stopShot(index: number) {
+		if (index === STUDIES_STOP) return this.studies.closeShot(2.6)
+		// Las habilidades se ven como estrellas dentro del espejo.
+		const distance = index === SKILLS_STOP ? 3.9 : 4.6
+		return {
+			position: new THREE.Vector3(0.3, 2, MIRROR_Z + distance),
+			target: new THREE.Vector3(0, 2.4, MIRROR_Z),
+		}
+	}
+
+	open(index: number | null) {
+		this.openStop = index
+		this.studies.isOpen = index === STUDIES_STOP
+		if (index === MIRROR_STOP) this.ripple.value.set(0.5, 0.55, 1)
+	}
+
+	hover(index: number | null) {
+		this.hoveredStop = index
+		this.studies.isHovered = index === STUDIES_STOP
+	}
+
+	/** La plata del espejo se mueve como agua donde pasa la varita. */
+	wave(ray: THREE.Ray) {
+		this.studies.lookToward(ray)
+		const hit = ray.intersectPlane(this.glass, new THREE.Vector3())
+		if (!hit) return
+		const x = hit.x / MIRROR_WIDTH + 0.5
+		const y = (hit.y - MIRROR_BASE) / MIRROR_HEIGHT
+		if (x < 0 || x > 1 || y < 0 || y > 1) return
+		this.ripple.value.set(x, y, 1)
+	}
+
+	/** Estrella que está bajo la varita: una habilidad. */
+	detailAt(ray: THREE.Ray) {
+		if (this.openStop !== SKILLS_STOP) return null
+		const distances = this.stars.map((star) => ray.distanceToPoint(star))
+		const nearest = Math.min(...distances)
+		if (nearest > STAR_REACH) return null
+		const index = distances.indexOf(nearest)
+		return { index, point: this.stars[index]! }
 	}
 
 	update(dt: number) {
 		this.dimmer.update()
-		const target = this.isRevealing ? 1 : 0.18
-		this.reveal.value = THREE.MathUtils.damp(
-			this.reveal.value,
-			target,
-			1.1,
-			dt,
+		this.studies.update(dt)
+		const isCharged =
+			this.openStop === SKILLS_STOP || this.hoveredStop === SKILLS_STOP
+		this.armillary.update(dt * (isCharged ? 9 : 1.5))
+
+		const { damp } = THREE.MathUtils
+		const target = this.openStop === SKILLS_STOP ? 1 : 0.18
+		this.reveal.value = damp(this.reveal.value, target, 1.1, dt)
+		this.face.value = damp(this.face.value, this.wantedFace(), 1.3, dt)
+		this.ripple.value.z = damp(this.ripple.value.z, 0, 0.9, dt)
+	}
+
+	/** De lejos se adivina, al acercarse se ve bien. */
+	private wantedFace() {
+		if (this.openStop === SKILLS_STOP) return 0
+		if (this.openStop === MIRROR_STOP) return 1
+		return this.hoveredStop === MIRROR_STOP ? 0.95 : 0.62
+	}
+
+	/** Columna baja donde gira la esfera de las habilidades. */
+	private buildPedestal() {
+		const { x, y, z } = this.hotspots[SKILLS_STOP]!
+		const pedestal = new THREE.Mesh(
+			new THREE.CylinderGeometry(0.24, 0.32, y - 0.8, 10),
+			this.forge.create('carved', 1, 1),
 		)
+		pedestal.position.set(x, (y - 0.8) / 2, z)
+		this.armillary.object.position.set(x, y, z)
+		makeLevitable(this.armillary.object, 0.7)
+		makeLevitable(this.studies.object, 0.4)
+		this.scene.add(pedestal, this.armillary.object)
 	}
 
 	private buildRoom() {
@@ -154,6 +248,9 @@ export class MirrorRoom implements MemoryWorld {
 					time: magic.time,
 					light: magic.light,
 					reveal: this.reveal,
+					ripple: this.ripple,
+					face: this.face,
+					portrait: { value: loadPortrait() },
 				},
 			}),
 		)
@@ -191,6 +288,7 @@ export class MirrorRoom implements MemoryWorld {
 				),
 			)
 		}
+		this.stars = stars
 		const seeds = new Float32Array(stars.map(() => random()))
 		const geometry = new THREE.BufferGeometry().setFromPoints(stars)
 		geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 1))
@@ -240,6 +338,12 @@ export class MirrorRoom implements MemoryWorld {
 		}
 		this.scene.add(new Candles(spots).group)
 	}
+}
+
+function loadPortrait() {
+	const portrait = new THREE.TextureLoader().load(PHOTO_URL)
+	portrait.colorSpace = THREE.SRGBColorSpace
+	return portrait
 }
 
 /** Hojas y volutas doradas alrededor del marco. */

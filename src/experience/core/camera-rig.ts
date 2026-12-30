@@ -18,6 +18,8 @@ export class CameraRig {
 	}
 	/** Cuánto responde al puntero. En la inmersión baja a 0. */
 	parallax = 1
+	/** Cuánto gira la cabeza hacia la varita. Sube dentro de un recuerdo. */
+	freedom = 1
 	/** Corre el centro de la imagen para dejarle lugar al texto (-1 a 1). */
 	readonly shift = { x: 0, y: 0 }
 
@@ -52,8 +54,9 @@ export class CameraRig {
 		this.camera.translateY(
 			(this.smoothPointer.y * 0.14 + breath) * this.parallax,
 		)
-		this.camera.rotateY(-this.smoothPointer.x * 0.045 * this.parallax)
-		this.camera.rotateX(this.smoothPointer.y * 0.03 * this.parallax)
+		const look = this.parallax * this.freedom
+		this.camera.rotateY(-this.smoothPointer.x * 0.045 * look)
+		this.camera.rotateX(this.smoothPointer.y * 0.03 * look)
 
 		const { x: width, y: height } = this.size
 		this.camera.setViewOffset(

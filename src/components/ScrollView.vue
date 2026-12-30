@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useJourney } from '../composables/use-journey'
 import { useLanguage } from '../composables/use-language'
 import { cvUrl } from '../content/api'
+import { PHOTO_URL } from '../content/photo'
 import LetterForm from './letter/LetterForm.vue'
 
 defineProps<{ canShow3d: boolean }>()
@@ -30,6 +31,13 @@ const wasSent = ref(false)
 		<main class="scroll__sheet parchment">
 			<p v-if="!canShow3d" class="scroll__note">{{ text.noWebgl }}</p>
 			<header>
+				<img
+					class="scroll__photo"
+					:src="PHOTO_URL"
+					:alt="portfolio.profile.name"
+					width="200"
+					height="200"
+				/>
 				<h1 class="scroll__name">{{ portfolio.profile.name }}</h1>
 				<p class="scroll__role">
 					{{ translate(portfolio.profile.role) }},
@@ -87,10 +95,13 @@ const wasSent = ref(false)
 						}}</template>
 					</h3>
 					<p class="scroll__meta">
-						{{ translate(project.kind) }}.
-						{{ translate(project.tags).join(', ') }}
+						{{ translate(project.kind) }}
 					</p>
 					<p>{{ translate(project.description) }}</p>
+					<p v-if="translate(project.tags).length">
+						<strong>{{ text.builtWith }}:</strong>
+						{{ translate(project.tags).join(', ') }}
+					</p>
 				</article>
 			</section>
 
@@ -159,6 +170,15 @@ const wasSent = ref(false)
 	margin: auto;
 	padding: clamp(1.5rem, 6vw, 4.5rem);
 	padding-block: 4.5rem;
+}
+
+.scroll__photo {
+	float: right;
+	width: clamp(5.5rem, 20vw, 9rem);
+	height: auto;
+	margin: 0 0 1rem 1.25rem;
+	border: 3px solid var(--sepia);
+	border-radius: 50%;
 }
 
 .scroll__name {

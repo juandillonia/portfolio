@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useJourney } from '../../composables/use-journey'
 import {
 	recognizeGesture,
+	strokeLength,
 	type Point,
 } from '../../experience/spells/gesture-recognizer'
 import { SPELLS, type SpellId } from '../../experience/spells/spells'
@@ -10,8 +11,10 @@ import { SparkTrail } from './spark-trail'
 
 /** Cuánto queda en pantalla el nombre del hechizo. */
 const NAME_TIME = 2200
+/** Un trazo más corto que esto (en píxeles) es un toque. */
+const TAP_LENGTH = 14
 
-const { experience, castSpell, place } = useJourney()
+const { experience, castSpell, place, openStop } = useJourney()
 const surface = ref<HTMLCanvasElement>()
 const wand = ref<SVGElement>()
 const spellName = ref('')
@@ -50,16 +53,26 @@ function handleMove(event: PointerEvent) {
 
 function startStroke(event: PointerEvent) {
 	surface.value!.setPointerCapture(event.pointerId)
+	// En pantallas táctiles no hubo movimiento previo.
+	handleMove(event)
 	stroke = [{ x: event.clientX, y: event.clientY }]
 	trail.begin(event.clientX, event.clientY)
 }
 
 function endStroke() {
 	if (!stroke) return
+	const isTap = strokeLength(stroke) < TAP_LENGTH
 	const spell = recognizeGesture(stroke)
 	stroke = null
 	trail.end(spell !== null)
 	if (spell) cast(spell)
+	if (isTap && place.value === 'memory') touch()
+}
+
+/** Un toque hace ondas en el recuerdo y abre lo que haya ahí. */
+function touch() {
+	const index = experience.value!.touchMemory()
+	if (index !== null) openStop(index)
 }
 
 /** También se puede lanzar un hechizo escribiéndolo. */

@@ -8,6 +8,9 @@ uniform float ink, fall;
 uniform float plunge;
 // Clima de recuerdo: bordes de humo y colores fríos.
 uniform float memory;
+// Un recuerdo es líquido: la varita aparta el humo y al tocar hace ondas.
+uniform vec2 wand;
+uniform vec3 touch;
 // Destello de hechizo.
 uniform vec4 flash;
 
@@ -67,7 +70,16 @@ void main() {
 
 	// Los bordes de un recuerdo nunca terminan de formarse.
 	float mist = fbm(p * 2.2 + vec2(time * .05, -time * .07));
-	float edge = smoothstep(.42, .98, r + (mist - .5) * .55) * memory;
+	float curl = fbm(p * 3.1 + 2.4 * mist + vec2(-time * .04, time * .06));
+	float edge = smoothstep(.40, .95, r + (mist - .5) * .6) * memory;
+	float nearWand = length((vUv - wand) * vec2(aspect, 1.));
+	edge *= 1. - .8 * exp(-nearWand * nearWand * 14.);
+
+	// Onda que se abre desde el punto tocado.
+	vec2 fromTouch = (vUv - touch.xy) * vec2(aspect, 1.);
+	float spread = length(fromTouch) - touch.z * .75;
+	float wave = exp(-spread * spread * 90.) * exp(-touch.z * 2.2) * memory;
+	uv += normalize(fromTouch + 1e-4) * sin(spread * 40.) * wave * .03;
 	uv += (vec2(mist, fbm(p * 2.2 + 9. - time * .06)) - .5) * .06 * edge;
 
 	vec2 fringe = (uv - .5) * (.0016 + .012 * plunge + .003 * edge);
@@ -80,6 +92,10 @@ void main() {
 	    mix(color, mix(vec3(gray), color, .74) * vec3(.90, 1.01, 1.05), memory);
 	color = mix(color, vec3(.004, .011, .015) + .035 * mist * vec3(.5, .8, 1.),
 	            edge);
+	// Hebras de plata, como las que se vuelcan en el pensadero.
+	float strand = pow(1. - abs(curl * 2. - 1.), 14.) * edge;
+	color += vec3(.42, .62, .80) * strand * .30;
+	color += vec3(.35, .55, .75) * wave * .45;
 
 	if (ink > .001) {
 		// La tinta entra y se retira como tentáculos, no como un fundido.

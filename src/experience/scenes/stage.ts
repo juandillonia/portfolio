@@ -1,4 +1,5 @@
-import type { PerspectiveCamera, Scene } from 'three'
+import type { PerspectiveCamera, Ray, Scene, Vector3 } from 'three'
+import type { Shot } from '../core/camera-rig'
 
 /** Todo lugar que se puede mostrar en pantalla. */
 export interface Stage {
@@ -7,13 +8,31 @@ export interface Stage {
 }
 
 /**
- * Un recuerdo: un lugar con varias paradas (un trabajo, un proyecto...).
- * El progreso va de 0 (primera parada) a `stops - 1` (última).
+ * Un recuerdo: un lugar que se recorre y donde hay cosas para abrir.
+ * Cada parada (un trabajo, un proyecto...) es un objeto que se toca.
  */
 export interface MemoryWorld extends Stage {
-	readonly stops: number
-	/** Ubica la cámara para un punto del recorrido. */
-	placeCamera(camera: PerspectiveCamera, progress: number): void
-	/** Avisa en qué parada está la persona. */
-	setActiveStop(index: number): void
+	/** Dónde está cada objeto, en vivo: ahí se dibuja su etiqueta. */
+	readonly hotspots: Vector3[]
+	/** Dónde va cada etiqueta, si no es sobre el objeto mismo. */
+	readonly labels?: Vector3[]
+	/** Toma para mirar el lugar. Avanza de 0 a la última parada. */
+	exploreShot(progress: number): Shot
+	/** Toma de cerca, para leer una parada abierta. */
+	stopShot(index: number): Shot
+	/** Abre una parada, o las cierra todas con `null`. */
+	open(index: number | null): void
+	/** La varita apunta a una parada, o a ninguna. */
+	hover(index: number | null): void
+	/** La varita se mueve por el lugar: cada recuerdo reacciona distinto. */
+	wave(ray: Ray): void
+	/** Se llama en cada cuadro, para que las luces sigan a la cámara. */
+	followCamera?(camera: PerspectiveCamera): void
+	/** Detalle bajo la varita (una habilidad), si hay alguno. */
+	detailAt?(ray: Ray): Detail | null
+}
+
+export interface Detail {
+	index: number
+	point: Vector3
 }

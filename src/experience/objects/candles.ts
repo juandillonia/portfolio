@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { magic } from '../core/magic'
 import flameFrag from '../shaders/objects/flame.frag.glsl?raw'
 import flameVert from '../shaders/objects/flame.vert.glsl?raw'
+import levitation from '../shaders/objects/levitation.glsl?raw'
 import noise from '../shaders/lib/noise.glsl?raw'
 
 export interface CandleSpot {
@@ -30,12 +31,15 @@ export class Candles {
 	) {
 		this.wax = new THREE.InstancedMesh(
 			createWaxGeometry(),
-			createWaxMaterial(),
+			createWaxMaterial(options.floating ? 0 : 1),
 			spots.length,
 		)
 		this.flames = new THREE.InstancedMesh(
 			createFlameGeometry(spots),
-			createFlameMaterial(options.flameSize ?? 0.17),
+			createFlameMaterial(
+				options.flameSize ?? 0.17,
+				options.floating ? 0 : 1,
+			),
 			spots.length,
 		)
 		this.wax.frustumCulled = false
@@ -85,7 +89,7 @@ function createWaxGeometry() {
 }
 
 /** Cera que se ilumina desde adentro cerca de la mecha. */
-function createWaxMaterial() {
+function createWaxMaterial(levitating: number) {
 	const material = new THREE.MeshStandardMaterial({
 		color: 0xe4d5b2,
 		roughness: 0.55,
@@ -93,13 +97,28 @@ function createWaxMaterial() {
 		emissiveIntensity: 0.1,
 	})
 	material.onBeforeCompile = (shader) => {
-		shader.uniforms.flame = magic.flame
-		shader.vertexShader = shader.vertexShader.replace(
-			'void main() {',
-			`varying float vHeight;
-			void main() {
-				vHeight = position.y + 0.5;`,
-		)
+		Object.assign(shader.uniforms, {
+			flame: magic.flame,
+			levitate: magic.levitate,
+			magicTime: magic.time,
+			levitating: { value: levitating },
+		})
+		shader.vertexShader = shader.vertexShader
+			.replace(
+				'void main() {',
+				`${levitation}
+				varying float vHeight;
+				uniform float levitating;
+				void main() {
+					vHeight = position.y + 0.5;`,
+			)
+			.replace(
+				'#include <project_vertex>',
+				`#include <project_vertex>
+				float rise = levitation(instanceMatrix, 1.0) * levitating;
+				mvPosition += viewMatrix * vec4(0.0, rise, 0.0, 0.0);
+				gl_Position = projectionMatrix * mvPosition;`,
+			)
 		shader.fragmentShader = shader.fragmentShader
 			.replace(
 				'void main() {',
@@ -125,9 +144,9 @@ function createFlameGeometry(spots: CandleSpot[]) {
 	return geometry
 }
 
-function createFlameMaterial(size: number) {
+function createFlameMaterial(size: number, levitating: number) {
 	return new THREE.ShaderMaterial({
-		vertexShader: flameVert,
+		vertexShader: levitation + flameVert,
 		fragmentShader: noise + flameFrag,
 		transparent: true,
 		depthWrite: false,
@@ -135,6 +154,9 @@ function createFlameMaterial(size: number) {
 		uniforms: {
 			time: magic.time,
 			flame: magic.flame,
+			levitate: magic.levitate,
+			magicTime: magic.time,
+			levitating: { value: levitating },
 			scale: { value: size },
 		},
 	})

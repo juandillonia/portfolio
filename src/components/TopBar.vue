@@ -57,7 +57,7 @@ const { language, text, toggleLanguage } = useLanguage()
 	align-items: center;
 	gap: clamp(0.75rem, 2.4vw, 2rem);
 	padding: calc(0.6rem + env(safe-area-inset-top)) var(--edge) 1.5rem;
-	background: linear-gradient(rgb(5 9 13 / 65%), transparent);
+	background: linear-gradient(rgb(5 9 13 / 85%), transparent);
 	pointer-events: none;
 }
 
@@ -68,7 +68,8 @@ const { language, text, toggleLanguage } = useLanguage()
 .top-bar__item {
 	min-height: 2.75rem;
 	pointer-events: auto;
-	font-size: 1rem;
+	font-size: 1.15rem;
+	font-weight: 500;
 	text-shadow: 0 1px 0.5rem #000;
 	text-decoration: underline transparent;
 	text-underline-offset: 0.35em;

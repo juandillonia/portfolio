@@ -24,8 +24,12 @@ const GOLD = '#d6a84e'
 export class MagicBook {
 	readonly object = new THREE.Group()
 	isOpen = false
+	isHovered = false
 
 	private openness = 0
+	/** Hacia dónde se inclina, siguiendo la varita. */
+	private lean = new THREE.Vector2()
+	private wantedLean = new THREE.Vector2()
 	/** Todo gira alrededor del lomo, que está en x = 0. */
 	private frontCover = new THREE.Group()
 	private backCover = new THREE.Group()
@@ -56,7 +60,9 @@ export class MagicBook {
 
 	update(dt: number) {
 		const time = magic.time.value + this.index * 2
-		const target = this.isOpen ? 1 : 0
+		// Al apuntarle se entreabre; al tocarlo se abre del todo.
+		const target = this.isOpen ? 1 : this.isHovered ? 0.22 : 0
+		this.lean.lerp(this.wantedLean, 1 - Math.exp(-dt * 4))
 		this.openness = THREE.MathUtils.damp(this.openness, target, 2.4, dt)
 		const open = this.openness
 
@@ -70,13 +76,35 @@ export class MagicBook {
 		this.book.position.x = (-(1 - open) * WIDTH) / 2
 		this.book.position.y = Math.sin(time * 0.8) * 0.045
 		this.book.rotation.set(
-			-0.12 - open * 0.42,
-			(1 - open) * (0.45 + Math.sin(time * 0.5) * 0.25),
+			-0.12 - open * 0.42 + this.lean.y,
+			(1 - open) * (0.3 + Math.sin(time * 0.5) * 0.2) + this.lean.x,
 			Math.sin(time * 0.6) * 0.03,
 		)
 		this.glow.intensity = open * 0.9
 		this.sparks.visible = open > 0.05
 		this.sparks.scale.setScalar(0.4 + open * 0.6)
+	}
+
+	lookToward(ray: THREE.Ray) {
+		const near = ray.closestPointToPoint(
+			this.object.position,
+			new THREE.Vector3(),
+		)
+		const local = this.object.worldToLocal(near)
+		const closeness = Math.max(0, 1 - local.length() / 1.8)
+		this.wantedLean
+			.set(local.x, -local.y)
+			.clampLength(0, 1)
+			.multiplyScalar(closeness * 0.7)
+	}
+
+	/** Toma de frente y un poco desde arriba, para ver las hojas. */
+	closeShot(distance: number) {
+		const target = this.object.position.clone()
+		const facing = this.object.getWorldDirection(new THREE.Vector3())
+		const position = target.clone().addScaledVector(facing, distance)
+		position.y += 0.6
+		return { position, target }
 	}
 
 	private turnPages(open: number, time: number) {

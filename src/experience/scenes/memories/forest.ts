@@ -1,11 +1,13 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LightDimmer } from '../../core/lights'
+import { makeLevitable } from '../../core/levitation'
 import { magic } from '../../core/magic'
 import type { MaterialForge } from '../../core/materials'
 import type { Quality } from '../../core/quality'
 import { createRandom } from '../../core/random'
 import { Patronus } from '../../creatures/patronus'
+import { Roamer } from '../../creatures/roamer'
 import { createLightShaft, createMotes } from '../../objects/atmosphere'
 import { createTube } from '../../objects/gothic'
 import noise from '../../shaders/lib/noise.glsl?raw'
@@ -17,19 +19,29 @@ import type { MemoryWorld } from '../stage'
 
 const SHORE_Z = -9
 const TREE_COUNT = 90
-/** Elipse por la que corre cada patronus, frente a la cámara. */
-const RUN_WIDTH = 1.7
-const RUN_DEPTH = 1.5
-const RUN_SPEED = 0.62
+const STONE_COUNT = 22
+/** Separación entre los patronus cuando pasean sueltos. */
+const HERD_SPACING = 2.3
+/** Hasta dónde pueden ir detrás de la varita, desde el medio. */
+const CLEARING_RADIUS = 4
+/** A esta distancia de su lugar, un patronus se acerca a la varita. */
+const CURIOSITY = 2.4
 
 /** Recuerdo de los hobbies: el bosque, el lago y un patronus por hobby. */
 export class Forest implements MemoryWorld {
 	readonly scene = new THREE.Scene()
-	readonly stops: number
+	readonly hotspots: THREE.Vector3[]
+	/** Los carteles van a los pies, para no tapar a los patronus. */
+	readonly labels: THREE.Vector3[]
 
 	private patronuses: Patronus[] = []
+	private roamers: Roamer[]
+	private openStop: number | null = null
+	private hoveredStop: number | null = null
+	/** Punto del suelo al que apunta la varita. */
+	private wandPoint = new THREE.Vector3(0, 0, 0)
+	private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
 	private patronusLight = new THREE.PointLight(0x8fc4ff, 0, 12, 1.4)
-	private activeStop = 0
 	private dimmer: LightDimmer
 
 	constructor(
@@ -37,12 +49,19 @@ export class Forest implements MemoryWorld {
 		private quality: Quality,
 		private hobbies: Hobby[],
 	) {
-		this.stops = hobbies.length
+		const middle = (hobbies.length - 1) / 2
+		this.roamers = hobbies.map((_, index) => {
+			const x = (index - middle) * HERD_SPACING
+			return new Roamer(new THREE.Vector3(x, 0.05, -1.4), index)
+		})
+		this.hotspots = hobbies.map(() => new THREE.Vector3())
+		this.labels = hobbies.map(() => new THREE.Vector3())
 		this.scene.background = new THREE.Color(0x02050a)
 		this.scene.fog = new THREE.FogExp2(0x0a1524, 0.05)
 		this.buildSky()
 		this.buildGround()
 		this.buildTrees()
+		this.buildStones()
 		this.patronusLight.userData.manual = true
 		this.scene.add(
 			this.patronusLight,
@@ -73,47 +92,70 @@ export class Forest implements MemoryWorld {
 		}
 	}
 
-	placeCamera(camera: THREE.PerspectiveCamera, progress: number) {
-		const sway = progress / Math.max(1, this.stops - 1) - 0.5
-		camera.position.set(sway * 3.4, 1.65, 5.6 - Math.abs(sway) * 0.6)
-		camera.lookAt(sway * -0.6, 1.35, -3)
+	exploreShot(progress: number) {
+		const sway = progress - (this.hobbies.length - 1) / 2
+		return {
+			position: new THREE.Vector3(sway * 1.2, 1.75, 6),
+			target: new THREE.Vector3(sway * 0.6, 1.35, -3),
+		}
 	}
 
-	setActiveStop(index: number) {
-		this.activeStop = index
+	/** Los patronus se mueven, así que la cámara mira al claro. */
+	stopShot() {
+		return {
+			position: new THREE.Vector3(0, 1.6, 5.2),
+			target: new THREE.Vector3(0, 1.2, -1.5),
+		}
+	}
+
+	open(index: number | null) {
+		this.openStop = index
+	}
+
+	hover(index: number | null) {
+		this.hoveredStop = index
+	}
+
+	/** El patronus elegido galopa hacia donde apunta la varita. */
+	wave(ray: THREE.Ray) {
+		const hit = ray.intersectPlane(this.ground, new THREE.Vector3())
+		if (!hit) return
+		this.wandPoint.copy(hit).setY(0.05).clampLength(0, CLEARING_RADIUS)
 	}
 
 	update(dt: number) {
 		this.dimmer.update()
-		const time = magic.time.value
+		const lit = this.openStop ?? this.hoveredStop ?? 0
 		this.patronuses.forEach((patronus, index) => {
-			const isActive = index === this.activeStop
+			const roamer = this.roamers[index]!
+			roamer.update(dt, this.chooseGoal(index))
+			patronus.play(roamer.isRunning ? 'Run' : 'Idle')
+			patronus.moveTo(roamer.position, roamer.heading)
+
+			const isAway = this.openStop !== null && this.openStop !== index
 			const wasHidden = patronus.presence < 0.01
-			const speed = isActive ? 1.1 : 2.2
 			patronus.presence = THREE.MathUtils.damp(
 				patronus.presence,
-				isActive ? 1 : 0,
-				speed,
+				isAway ? 0 : index === lit ? 1 : 0.7,
+				1.6,
 				dt,
 			)
-			const angle = -time * RUN_SPEED + index * 2.1
-			patronus.moveTo(
-				new THREE.Vector3(
-					-0.1 + Math.cos(angle) * RUN_WIDTH,
-					0.05,
-					-0.4 + Math.sin(angle) * RUN_DEPTH,
-				),
-				// Mira hacia donde avanza por la elipse.
-				Math.atan2(
-					Math.sin(angle) * RUN_WIDTH,
-					-Math.cos(angle) * RUN_DEPTH,
-				),
-			)
-			if (wasHidden && isActive) patronus.resetTrail()
-			// Una luz alcanza para todos: solo uno está a la vista.
-			patronus.light = isActive ? this.patronusLight : null
+			if (wasHidden) patronus.resetTrail()
+			// Una luz alcanza para todos: ilumina al elegido.
+			patronus.light = index === lit ? this.patronusLight : null
 			patronus.update(dt)
+			this.hotspots[index]!.copy(roamer.position).setY(1.1)
+			this.labels[index]!.copy(roamer.position).setY(-0.15)
 		})
+	}
+
+	/** A dónde quiere ir un patronus, o `null` si pasea tranquilo. */
+	private chooseGoal(index: number) {
+		if (this.openStop === index) return this.wandPoint
+		if (this.openStop !== null) return null
+		const { home } = this.roamers[index]!
+		const isCurious = home.distanceTo(this.wandPoint) < CURIOSITY
+		return isCurious ? this.wandPoint : null
 	}
 
 	private buildSky() {
@@ -205,6 +247,23 @@ export class Forest implements MemoryWorld {
 			shaft.position.set(x, 9.5, -5 - Math.abs(x) * 0.2)
 			shaft.rotation.z = 0.12
 			this.scene.add(shaft)
+		}
+	}
+
+	/** Piedras sueltas por el claro: flotan con Wingardium Leviosa. */
+	private buildStones() {
+		const material = this.forge.create('stone', 0.6, 0.6)
+		const random = createRandom(29)
+		const shape = new THREE.IcosahedronGeometry(1, 1)
+		for (let i = 0; i < STONE_COUNT; i++) {
+			const side = i % 2 ? 1 : -1
+			const x = side * (1.6 + random() * 4)
+			const z = 2.5 - random() * 8
+			const stone = new THREE.Mesh(shape, material)
+			stone.position.set(x, groundHeight(x, z), z)
+			stone.rotation.set(random() * 6, random() * 6, 0)
+			stone.scale.set(1, 0.7, 0.85).multiplyScalar(0.12 + random() * 0.24)
+			this.scene.add(makeLevitable(stone, 0.8 + random() * 1.4))
 		}
 	}
 }

@@ -35,6 +35,7 @@ export class Patronus {
 	private uniforms: Record<string, THREE.IUniform>
 	private trail: THREE.Vector4[]
 	private sinceTrail = 0
+	private current: THREE.AnimationAction | null = null
 
 	static async summon(kind: ModelName, particles: number, scale = 1) {
 		const model = await loadModel(kind)
@@ -77,12 +78,13 @@ export class Patronus {
 		this.play('Run')
 	}
 
-	play(name: 'Run' | 'Idle' | 'Walk', fade = 0.5) {
+	/** Cambia de paso. Repetir el mismo no hace nada. */
+	play(name: 'Run' | 'Idle' | 'Walk', fade = 0.35) {
 		const next = this.actions.get(name) ?? this.actions.get('Run')!
-		for (const action of this.actions.values()) {
-			if (action !== next && action.isRunning()) action.fadeOut(fade)
-		}
+		if (next === this.current) return
+		this.current?.fadeOut(fade)
 		next.reset().fadeIn(fade).play()
+		this.current = next
 	}
 
 	moveTo(position: THREE.Vector3, heading: number) {

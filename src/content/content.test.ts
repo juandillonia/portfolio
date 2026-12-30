@@ -14,6 +14,8 @@ function findIncomplete(value: Json, path = ''): string[] {
 		)
 	}
 	const { es, en } = value as Record<string, string | string[]>
+	// Una lista vacía en los dos idiomas es un dato que todavía falta.
+	if (Array.isArray(es) && !es.length && !en?.length) return []
 	return es?.length && en?.length ? [] : [path]
 }
 

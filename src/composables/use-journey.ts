@@ -28,7 +28,10 @@ export const SCROLL_PATH = '/pergamino'
 
 const place = ref<Place>('threshold')
 const memoryId = ref<MemoryId | null>(null)
-const stop = ref(0)
+/** Lo que está abierto para leer. Con `null` se está explorando. */
+const stop = ref<number | null>(null)
+/** Cuánto se caminó dentro del recuerdo. */
+const steps = ref(0)
 const isMuted = ref(true)
 const isReady = ref(false)
 const experience = shallowRef<Experience | null>(null)
@@ -64,7 +67,8 @@ export function useJourney() {
 		if (place.value !== 'office') return
 		place.value = 'traveling'
 		memoryId.value = id
-		stop.value = 0
+		stop.value = null
+		steps.value = 0
 		setPath(MEMORY_PATHS[id])
 		await experience.value!.enterMemory(id)
 		place.value = 'memory'
@@ -73,16 +77,35 @@ export function useJourney() {
 	async function leaveMemory() {
 		if (place.value !== 'memory') return
 		place.value = 'traveling'
+		stop.value = null
 		setPath('/')
 		await experience.value!.leaveMemory()
 		memoryId.value = null
 		place.value = 'office'
 	}
 
-	function goToStop(index: number) {
+	/** Abre para leer un trabajo, un proyecto, un hobby... */
+	function openStop(index: number) {
 		if (place.value !== 'memory') return
-		stop.value = Math.min(Math.max(index, 0), stopCount.value - 1)
-		experience.value!.setProgress(stop.value)
+		if (index < 0 || index >= stopCount.value) return
+		stop.value = index
+		// Al cerrar, se sigue caminando desde ahí.
+		steps.value = index
+		experience.value!.setProgress(index)
+		experience.value!.openMemoryStop(index)
+	}
+
+	function closeStop() {
+		stop.value = null
+		experience.value!.openMemoryStop(null)
+	}
+
+	/** Avanza (o retrocede) por el recuerdo, sin abrir nada. */
+	function walk(distance: number) {
+		if (place.value !== 'memory' || stop.value !== null) return
+		const last = stopCount.value - 1
+		steps.value = Math.min(Math.max(steps.value + distance, 0), last)
+		experience.value!.setProgress(steps.value)
 	}
 
 	async function openLetter() {
@@ -107,6 +130,15 @@ export function useJourney() {
 		place.value = 'office'
 	}
 
+	/** Accio trae lo que hay cerca: un objeto del recuerdo o la lechuza. */
+	function summon() {
+		if (place.value !== 'memory') return void openLetter()
+		const pointed = experience.value!.touchMemory()
+		const nearest = stop.value === null ? Math.round(steps.value) : null
+		const index = pointed ?? nearest
+		if (index !== null) openStop(index)
+	}
+
 	function castSpell(spell: SpellId) {
 		if (place.value === 'threshold') {
 			if (spell === 'lumos') void enterCastle(!isMuted.value)
@@ -114,7 +146,7 @@ export function useJourney() {
 		}
 		if (place.value === 'scroll' || !experience.value) return
 		experience.value.cast(spell)
-		if (spell === 'accio') void openLetter()
+		if (spell === 'accio') summon()
 		if (spell === 'finite') void leaveMemory()
 	}
 
@@ -150,6 +182,7 @@ export function useJourney() {
 		place,
 		memoryId,
 		stop,
+		steps,
 		stopCount,
 		isMuted,
 		isReady,
@@ -159,7 +192,9 @@ export function useJourney() {
 		enterCastle,
 		enterMemory,
 		leaveMemory,
-		goToStop,
+		openStop,
+		closeStop,
+		walk,
 		openLetter,
 		closeLetter,
 		dispatchOwl,

@@ -1,11 +1,16 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { magic } from '../core/magic'
 import { createRandom } from '../core/random'
+import levitation from '../shaders/objects/levitation.glsl?raw'
 
 const LEATHERS = [
 	0x4a1712, 0x15302a, 0x1b2440, 0x3b2a14, 0x2a1430, 0x56401d, 0x1d1b1b,
 	0x5a2a16, 0x213a22,
 ]
+
+/** Parte de los libros que sale volando con Wingardium Leviosa. */
+const FLYING_SHARE = 0.09
 
 export interface Shelf {
 	/** Centro del estante, con su orientación. Los lomos miran a +Z. */
@@ -87,10 +92,30 @@ function createBookGeometry() {
 function createLeatherMaterial() {
 	const material = new THREE.MeshStandardMaterial({ roughness: 0.62 })
 	material.onBeforeCompile = (shader) => {
-		shader.vertexShader = shader.vertexShader.replace(
-			'void main() {',
-			'varying vec3 vBook;\nvoid main() {\n\tvBook = position;',
-		)
+		Object.assign(shader.uniforms, {
+			levitate: magic.levitate,
+			magicTime: magic.time,
+			share: { value: FLYING_SHARE },
+		})
+		shader.vertexShader = shader.vertexShader
+			.replace(
+				'void main() {',
+				`${levitation}
+				varying vec3 vBook;
+				uniform float share;
+				void main() {
+					vBook = position;`,
+			)
+			// Primero sale del estante (+Z del libro) y después sube.
+			.replace(
+				'#include <project_vertex>',
+				`#include <project_vertex>
+				float rise = levitation(instanceMatrix, share);
+				vec3 outward = normalize(instanceMatrix[2].xyz) * rise * 0.75;
+				mvPosition += modelViewMatrix * vec4(outward, 0.0);
+				mvPosition += viewMatrix * vec4(0.0, rise * 0.3, 0.0, 0.0);
+				gl_Position = projectionMatrix * mvPosition;`,
+			)
 		shader.fragmentShader = shader.fragmentShader
 			.replace('void main() {', 'varying vec3 vBook;\nvoid main() {')
 			.replace(

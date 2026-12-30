@@ -2,7 +2,7 @@ attribute float seed;
 varying vec2 vUv;
 varying float vS;
 varying float vOn;
-uniform float time, flame, scale;
+uniform float time, flame, scale, levitating;
 attribute float order;
 void main() {
 	vUv = uv;
@@ -10,6 +10,7 @@ void main() {
 	vOn = smoothstep(order, order + .12, flame);
 	float boost = 1. + max(flame - 1., 0.) * 1.5;
 	vec4 c = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.);
+	c.y += levitation(instanceMatrix, 1.) * levitating;
 	vec3 right =
 	    normalize(vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]));
 	float s = scale * vOn * boost;

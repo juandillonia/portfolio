@@ -35,12 +35,12 @@ function track(id: HotspotId) {
 				@focus="experience.highlightVial(id)"
 				@blur="experience.highlightVial(null)"
 			>
-				{{ text.memories[id] }}
+				<span class="label">{{ text.memories[id] }}</span>
 			</button>
 		</div>
 		<div :ref="track('owl')" class="hotspot hotspot--owl">
 			<button type="button" class="hotspot__button" @click="openLetter">
-				{{ text.owl }}
+				<span class="label">{{ text.owl }}</span>
 			</button>
 		</div>
 		<p class="hotspots__hint">
@@ -77,16 +77,8 @@ function track(id: HotspotId) {
 	left: 0;
 	bottom: -2.2rem;
 	min-width: 6.5rem;
-	padding: 6.5rem 0.4rem 0.4rem;
+	padding: 6rem 0 0;
 	transform: translateX(-50%);
-	font: italic 400 clamp(1.05rem, 1.5vw, 1.35rem) / 1.15 var(--font-old);
-	text-shadow:
-		0 0 0.5rem #000,
-		0 0 1.2rem #000,
-		0 1px 2px #000;
-	transition:
-		color 0.3s,
-		text-shadow 0.3s;
 }
 
 .hotspot--owl .hotspot__button {
@@ -97,25 +89,30 @@ function track(id: HotspotId) {
 	pointer-events: auto;
 }
 
-.hotspot__button:hover,
-.hotspot__button:focus-visible {
-	color: #fff;
-	text-shadow:
-		0 0 0.6rem rgb(130 190 255 / 90%),
-		0 0 1.6rem rgb(90 150 230 / 90%);
+.hotspot__button .label {
+	display: block;
+}
+
+.hotspot__button:hover .label,
+.hotspot__button:focus-visible .label {
+	background: rgb(32 62 94 / 92%);
+	box-shadow: 0 0 1.8rem 0.4rem rgb(120 180 240 / 45%);
 }
 
 .hotspots__hint {
 	position: absolute;
 	inset: auto var(--edge) calc(1.4rem + env(safe-area-inset-bottom));
 	text-align: center;
-	text-shadow: 0 0 0.6rem #000;
+	font-size: 1.35rem;
+	font-weight: 500;
+	text-shadow:
+		0 0 0.4rem #000,
+		0 0 1.2rem #000;
 	text-wrap: balance;
 }
 
 .hotspots__hint span {
 	display: block;
-	color: var(--silver-dim);
-	font-size: 1rem;
+	font-size: 1.15rem;
 }
 </style>

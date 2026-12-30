@@ -4,7 +4,7 @@ import { useJourney } from '../composables/use-journey'
 import { useLanguage } from '../composables/use-language'
 import { Experience } from '../experience/experience'
 import LetterScreen from './letter/LetterScreen.vue'
-import MemoryPanel from './memory/MemoryPanel.vue'
+import MemoryScreen from './memory/MemoryScreen.vue'
 import OfficeHotspots from './OfficeHotspots.vue'
 import SpellBook from './SpellBook.vue'
 import ThresholdScreen from './ThresholdScreen.vue'
@@ -45,7 +45,7 @@ onBeforeUnmount(() => {
 		</Transition>
 		<OfficeHotspots />
 		<Transition name="fade">
-			<MemoryPanel v-if="place === 'memory'" />
+			<MemoryScreen v-if="place === 'memory'" />
 		</Transition>
 		<Transition name="fade">
 			<LetterScreen v-if="place === 'letter'" />

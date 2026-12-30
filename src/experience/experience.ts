@@ -2,7 +2,7 @@ import gsap from 'gsap'
 import * as THREE from 'three'
 import type { MemoryId, Portfolio } from '../content/types'
 import { AudioEngine } from './audio/audio-engine'
-import { CameraRig } from './core/camera-rig'
+import { CameraRig, type Shot } from './core/camera-rig'
 import { createEnvironment } from './core/environment'
 import { updateLevitation } from './core/levitation'
 import { SpellLights } from './core/lights'
@@ -20,7 +20,7 @@ import { SpellCaster } from './spells/spell-caster'
 import type { SpellId } from './spells/spells'
 
 /** Lugares del despacho que llevan una etiqueta en pantalla. */
-export type HotspotId = MemoryId | 'owl'
+export type HotspotId = MemoryId | 'owl' | `stop-${number}` | 'detail'
 
 const HOME_SHOT = { position: [0, 2.15, 5.1], target: [0, 1.75, 0] } as const
 const DARK_SHOT = { position: [0, 1.9, 5.7], target: [0, 1.9, 0] } as const
@@ -30,6 +30,12 @@ const OWL_SHOT = {
 	target: new THREE.Vector3(-0.15, 0.23, -0.15),
 }
 const PREVIEW_SIZE = 512
+/** Dentro de un recuerdo la mirada sigue mucho más a la varita. */
+const MEMORY_FREEDOM = 7
+/** Distancia entre la varita y un objeto para poder tocarlo (metros). */
+const TOUCH_REACH = 1.05
+/** Etiquetas más lejanas que esto no se muestran. */
+const LABEL_DISTANCE = 13
 /** Si un cuadro tarda más que esto (ms), se baja la resolución. */
 const SLOW_FRAME = 26
 
@@ -61,9 +67,12 @@ export class Experience {
 
 	private sequence: gsap.core.Timeline | null = null
 	private memoryMix = () => 0
-	/** Progreso pedido por el scroll y progreso suavizado de la cámara. */
-	private targetProgress = 0
+	/** Hasta dónde se caminó dentro del recuerdo. */
 	private progress = 0
+	private openStop: number | null = null
+	private hoveredStop: number | null = null
+	/** Avisa qué detalle (una habilidad) está bajo la varita. */
+	onDetail: (index: number | null) => void = () => {}
 
 	private hotspots = new Map<HotspotId, HTMLElement>()
 	private raycaster = new THREE.Raycaster()
@@ -152,9 +161,8 @@ export class Experience {
 	async enterMemory(id: MemoryId) {
 		const memory = await this.loadMemory(id)
 		this.memory = memory
-		this.targetProgress = 0
 		this.progress = 0
-		memory.setActiveStop(0)
+		this.openMemoryStop(null)
 
 		const { timeline, memoryMix } = diveIn(this.diveContext(memory), id)
 		this.memoryMix = memoryMix
@@ -166,6 +174,7 @@ export class Experience {
 
 	async leaveMemory() {
 		if (!this.memory) return
+		this.openMemoryStop(null)
 		const { timeline } = riseOut(this.diveContext(this.memory))
 		this.sequence = timeline
 		await timeline.then()
@@ -180,7 +189,7 @@ export class Experience {
 			.to(this.rig.shot.position, moveTo(HOME_SHOT.position, 1.8), 0)
 			.to(this.rig.shot.target, moveTo(HOME_SHOT.target, 1.8), 0)
 			.to(this.rig.shift, { x: 0, y: 0, duration: 1.4 }, 0)
-			.to(this.rig, { parallax: 1, duration: 1 }, 0)
+			.to(this.rig, { parallax: 1, freedom: 1, duration: 1 }, 0)
 		return this.sequence.then()
 	}
 
@@ -206,15 +215,38 @@ export class Experience {
 		return flight
 	}
 
-	/** Punto del recorrido, de 0 a la cantidad de paradas menos una. */
+	/** Camina por el recuerdo: de 0 a la última parada. */
 	setProgress(progress: number) {
-		this.targetProgress = progress
-		this.memory?.setActiveStop(Math.round(progress))
+		this.progress = progress
 	}
 
-	/** Corre la imagen para que el panel de texto no tape la escena. */
-	makeRoomForPanel() {
-		gsap.to(this.rig.shift, { ...this.panelShift(), duration: 1.6 })
+	/** Abre algo del recuerdo, o lo cierra con `null` para explorar. */
+	openMemoryStop(index: number | null) {
+		this.openStop = index
+		this.memory?.open(index)
+		this.memory?.hover(null)
+		this.hoveredStop = null
+		const isReading = index !== null
+		const shift = isReading ? this.panelShift() : { x: 0, y: 0 }
+		gsap.to(this.rig.shift, { ...shift, duration: 1.4 })
+		gsap.to(this.rig, {
+			freedom: isReading ? 1 : MEMORY_FREEDOM,
+			duration: 1.4,
+		})
+		if (isReading) this.audio.play('glass')
+	}
+
+	/** Toca el recuerdo con la varita. Devuelve la parada tocada, si hay. */
+	touchMemory() {
+		const { wand, touch } = this.post
+		touch.set(wand.x, wand.y, 0)
+		return this.stopUnderWand()
+	}
+
+	/** Resalta una parada desde su etiqueta (mouse o teclado). */
+	highlightStop(index: number | null) {
+		this.hoveredStop = index
+		this.memory?.hover(index)
 	}
 
 	cast(spell: SpellId) {
@@ -229,6 +261,7 @@ export class Experience {
 	setPointer(x: number, y: number) {
 		this.pointer.set(x, y)
 		this.rig.setPointer(x, y)
+		this.post.wand.set((x + 1) / 2, (y + 1) / 2)
 	}
 
 	highlightVial(id: MemoryId | null) {
@@ -274,29 +307,78 @@ export class Experience {
 		if (this.stage === this.office) {
 			this.office.pensieve.stir(this.raycaster.ray)
 			this.renderPreview(dt)
-			this.placeHotspots()
+			this.placeOfficeLabels()
+		} else {
+			this.exploreMemory()
 		}
+		this.post.touch.z += dt
 		this.stage.update(dt)
 		this.post.render(this.stage.scene, this.rig.camera)
 	}
 
 	private placeCamera(dt: number) {
 		if (this.stage === this.memory && this.memory) {
-			const ease = this.reducedMotion ? 30 : 3.2
-			this.progress = THREE.MathUtils.damp(
-				this.progress,
-				this.targetProgress,
-				ease,
-				dt,
-			)
-			this.memory.placeCamera(this.rig.camera, this.progress)
-		} else {
-			this.rig.applyShot()
+			this.approach(this.memoryShot(this.memory), dt)
+			this.memory.followCamera?.(this.rig.camera)
 		}
+		this.rig.applyShot()
 		const parallax = this.rig.parallax
 		if (this.reducedMotion) this.rig.parallax = 0
 		this.rig.finish(dt, magic.time.value)
 		this.rig.parallax = parallax
+	}
+
+	private memoryShot(memory: MemoryWorld) {
+		if (this.openStop !== null) return memory.stopShot(this.openStop)
+		return memory.exploreShot(this.progress)
+	}
+
+	/** Lleva la cámara hacia una toma, sin saltos. */
+	private approach({ position, target }: Shot, dt: number) {
+		const pace = this.reducedMotion ? 30 : 2.4
+		const step = 1 - Math.exp(-dt * pace)
+		this.rig.shot.position.lerp(position, step)
+		this.rig.shot.target.lerp(target, step)
+	}
+
+	/** El recuerdo reacciona a la varita y muestra qué se puede tocar. */
+	private exploreMemory() {
+		const { memory } = this
+		if (!memory) return
+		const { ray } = this.raycaster
+		memory.wave(ray)
+
+		if (this.openStop === null) {
+			const stop = this.stopUnderWand()
+			if (stop !== null && stop !== this.hoveredStop) {
+				this.highlightStop(stop)
+			} else if (stop === null && this.hoveredStop !== null) {
+				this.highlightStop(null)
+			}
+		}
+		const labels = memory.labels ?? memory.hotspots
+		labels.forEach((point, index) =>
+			this.placeLabel(`stop-${index}`, point),
+		)
+		const detail = memory.detailAt?.(ray) ?? null
+		this.onDetail(detail?.index ?? null)
+		if (detail) this.placeLabel('detail', detail.point)
+	}
+
+	/** Parada más cercana a la línea de la varita, si está a mano. */
+	private stopUnderWand() {
+		if (!this.memory || this.openStop !== null) return null
+		const { ray } = this.raycaster
+		let nearest: number | null = null
+		let best = TOUCH_REACH
+		this.memory.hotspots.forEach((point, index) => {
+			const distance = ray.distanceToPoint(point)
+			if (distance < best) {
+				best = distance
+				nearest = index
+			}
+		})
+		return nearest
 	}
 
 	/** Dibuja el recuerdo que se adivina dentro del pensadero. */
@@ -304,28 +386,43 @@ export class Experience {
 		const mix = this.memoryMix()
 		if (!this.memory || mix <= 0) return
 		this.memory.update(dt)
-		this.memory.placeCamera(this.previewCamera, 0)
+		this.aimPreview(this.memory)
 		this.renderer.setRenderTarget(this.preview)
 		this.renderer.render(this.memory.scene, this.previewCamera)
 		this.renderer.setRenderTarget(null)
 		this.office.pensieve.showMemory(this.preview.texture, mix)
 	}
 
-	private placeHotspots() {
+	private aimPreview(memory: MemoryWorld) {
+		const { position, target } = memory.exploreShot(0)
+		this.previewCamera.position.copy(position)
+		this.previewCamera.lookAt(target)
+	}
+
+	private placeOfficeLabels() {
 		const point = new THREE.Vector3()
-		for (const [id, element] of this.hotspots) {
-			if (id === 'owl') {
-				point.copy(this.office.owlHome)
-				point.y -= 0.32
-			} else {
-				this.office.vials.get(id)!.object.getWorldPosition(point)
-				point.y -= 0.3
-			}
-			point.project(this.rig.camera)
-			const x = ((point.x + 1) / 2) * window.innerWidth
-			const y = ((1 - point.y) / 2) * window.innerHeight
-			element.style.transform = `translate(${x}px, ${y}px)`
+		for (const [id, vial] of this.office.vials) {
+			vial.object.getWorldPosition(point)
+			point.y -= 0.3
+			this.placeLabel(id, point)
 		}
+		point.copy(this.office.owlHome)
+		point.y -= 0.32
+		this.placeLabel('owl', point)
+	}
+
+	/** Lleva una etiqueta a donde se ve su objeto en pantalla. */
+	private placeLabel(id: HotspotId, point: THREE.Vector3) {
+		const element = this.hotspots.get(id)
+		if (!element) return
+		const { camera } = this.rig
+		const distance = camera.position.distanceTo(point)
+		const seen = point.clone().project(camera)
+		const x = ((seen.x + 1) / 2) * window.innerWidth
+		const y = ((1 - seen.y) / 2) * window.innerHeight
+		element.style.transform = `translate(${x}px, ${y}px)`
+		const isHidden = seen.z > 1 || distance > LABEL_DISTANCE
+		element.style.visibility = isHidden ? 'hidden' : 'visible'
 	}
 
 	private lightsOf(stage: Stage) {
@@ -353,7 +450,7 @@ export class Experience {
 			this.quality,
 		)
 		this.lightsOf(memory)
-		memory.placeCamera(this.previewCamera, 0)
+		this.aimPreview(memory)
 		await this.renderer.compileAsync(memory.scene, this.previewCamera)
 		return memory
 	}
@@ -375,7 +472,10 @@ export class Experience {
 			reducedMotion: this.reducedMotion,
 			showMemory: () => {
 				this.stage = memory
-				Object.assign(this.rig.shift, this.panelShift())
+				Object.assign(this.rig.shift, { x: 0, y: 0 })
+				const { position, target } = memory.exploreShot(0)
+				this.rig.shot.position.copy(position)
+				this.rig.shot.target.copy(target)
 			},
 			showOffice: () => {
 				this.stage = this.office

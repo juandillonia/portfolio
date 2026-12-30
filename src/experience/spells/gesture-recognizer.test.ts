@@ -21,6 +21,25 @@ describe('recognizeGesture', () => {
 		expect(recognizeGesture(stroke)).toBe('patronum')
 	})
 
+	it('reconoce Accio hacia los dos lados y algo torcido', () => {
+		const right: [number, number][] = [
+			[10, 40],
+			[50, 52],
+			[90, 62],
+		]
+		expect(recognizeGesture(drawByHand(right))).toBe('accio')
+		expect(recognizeGesture(drawByHand(right.reverse()))).toBe('accio')
+	})
+
+	it('reconoce una onda desprolija que empieza bajando', () => {
+		const wave = Array.from({ length: 30 }, (_, i): [number, number] => {
+			const t = i / 29
+			const height = t < 0.4 ? 22 : 34
+			return [t * 110, 50 + Math.sin(t * t * 2 + t * 4.3) * height]
+		})
+		expect(recognizeGesture(drawByHand(wave, 3))).toBe('leviosa')
+	})
+
 	it('ignora un clic', () => {
 		const click = [
 			{ x: 10, y: 10 },

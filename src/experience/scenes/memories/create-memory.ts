@@ -8,6 +8,9 @@ import { GreatHall } from './great-hall'
 import { Library } from './library'
 import { MirrorRoom } from './mirror-room'
 
+/** Título en la tapa del libro de la formación. */
+const STUDIES_TITLE = 'Formación'
+
 /** Construye el lugar que corresponde a cada frasco. */
 export async function createMemory(
 	id: MemoryId,
@@ -28,7 +31,12 @@ export async function createMemory(
 		}
 		case 'about': {
 			const skills = portfolio.skills.flatMap((group) => group.items.es)
-			return new MirrorRoom(forge, environment, skills.length)
+			return new MirrorRoom(
+				forge,
+				environment,
+				skills.length,
+				STUDIES_TITLE,
+			)
 		}
 	}
 }

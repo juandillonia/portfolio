@@ -11,20 +11,24 @@ import type { Project } from '../../../content/types'
 import type { MemoryWorld } from '../stage'
 import { MagicBook } from './magic-book'
 
-const STOP_SPACING = 6.5
+const STOP_SPACING = 3.1
+/** Los libros flotan a un lado y al otro del pasillo. */
+const BOOK_SIDE = 0.95
+const BOOK_TURN = 0.42
 const AISLE_WIDTH = 5.4
 const CASE_HEIGHT = 6.4
 const CASE_LENGTH = 3.6
 const CASE_GAP = 0.55
 const ROWS = 11
-const VIEW_DISTANCE = 3.5
+const VIEW_DISTANCE = 2.7
 const BOOK_HEIGHT = 1.95
 
 /** Recuerdo de los proyectos: una biblioteca con un libro por proyecto. */
 export class Library implements MemoryWorld {
 	readonly scene = new THREE.Scene()
-	readonly stops: number
+	readonly hotspots: THREE.Vector3[]
 
+	private stops: number
 	private books: MagicBook[]
 	private candles!: Candles
 	private travelingLights = new THREE.Group()
@@ -48,37 +52,55 @@ export class Library implements MemoryWorld {
 		this.buildCandles()
 		this.books = projects.map((project, index) => {
 			const book = new MagicBook(project.name.es, index)
-			book.object.position.set(0, BOOK_HEIGHT, this.stopZ(index))
+			const side = index % 2 ? 1 : -1
+			book.object.position.set(
+				side * BOOK_SIDE,
+				BOOK_HEIGHT + (index % 3) * 0.12,
+				-index * STOP_SPACING,
+			)
+			book.object.rotation.y = -side * BOOK_TURN
 			makeLevitable(book.object, 0.35)
 			this.scene.add(book.object)
 			return book
 		})
+		this.hotspots = this.books.map(({ object }) => object.position)
 		this.addLights()
 		this.dimmer = new LightDimmer(this.scene)
 	}
 
-	placeCamera(camera: THREE.PerspectiveCamera, progress: number) {
-		const z = this.stopZ(progress) + VIEW_DISTANCE
-		this.travelingLights.position.z = this.stopZ(progress)
-		// Entre libro y libro la cámara pasa por el costado.
-		const between = Math.sin((progress % 1) * Math.PI)
-		const side = Math.floor(progress) % 2 ? 1 : -1
-		camera.position.set(side * between * 1.5, 2.55 + between * 0.35, z)
-		camera.lookAt(side * between * 0.5, BOOK_HEIGHT, z - VIEW_DISTANCE)
+	exploreShot(progress: number) {
+		const z = -progress * STOP_SPACING
+		return {
+			position: new THREE.Vector3(0, 2.3, z + 4.4),
+			target: new THREE.Vector3(0, 2, z - 3),
+		}
 	}
 
-	setActiveStop(index: number) {
+	stopShot(index: number) {
+		return this.books[index]!.closeShot(VIEW_DISTANCE)
+	}
+
+	open(index: number | null) {
 		this.books.forEach((book, i) => (book.isOpen = i === index))
+	}
+
+	hover(index: number | null) {
+		this.books.forEach((book, i) => (book.isHovered = i === index))
+	}
+
+	/** Los libros se inclinan para ver pasar la varita. */
+	wave(ray: THREE.Ray) {
+		for (const book of this.books) book.lookToward(ray)
+	}
+
+	followCamera(camera: THREE.PerspectiveCamera) {
+		this.travelingLights.position.z = camera.position.z - 3.5
 	}
 
 	update(dt: number) {
 		this.dimmer.update()
 		this.candles.update()
 		for (const book of this.books) book.update(dt)
-	}
-
-	private stopZ(index: number) {
-		return -index * STOP_SPACING
 	}
 
 	private get centerZ() {
@@ -146,7 +168,7 @@ export class Library implements MemoryWorld {
 	private buildCandles() {
 		const random = createRandom(13)
 		const spots: CandleSpot[] = []
-		for (let i = 0; i < this.stops * 16; i++) {
+		for (let i = 0; i < this.stops * 10; i++) {
 			const side = random() < 0.5 ? -1 : 1
 			spots.push({
 				position: new THREE.Vector3(
@@ -180,9 +202,9 @@ export class Library implements MemoryWorld {
 			createFireLight(-1.7, 3.7, -7.5, 30, 9),
 		)
 		this.scene.add(this.travelingLights)
-		for (let i = 0; i < this.stops; i++) {
-			const shaft = createLightShaft(1.5, 6, 0xffc98a, 0.1)
-			shaft.position.set(0, 7.4, this.stopZ(i) - 0.4)
+		for (const { x, z } of this.hotspots) {
+			const shaft = createLightShaft(1.1, 6, 0xffc98a, 0.1)
+			shaft.position.set(x, 7.4, z - 0.2)
 			this.scene.add(shaft)
 		}
 	}

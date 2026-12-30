@@ -13,6 +13,10 @@ import type { Quality } from './quality'
 export class PostProcessing {
 	/** Efectos animables. Ver `final.frag.glsl` para qué hace cada uno. */
 	readonly effects = { ink: 0, fall: 0, plunge: 0, memory: 0 }
+	/** Punta de la varita en pantalla (0 a 1): aparta el humo del borde. */
+	readonly wand = new THREE.Vector2(0.5, 0.5)
+	/** Onda al tocar el recuerdo: lugar (xy) y segundos desde el toque (z). */
+	readonly touch = new THREE.Vector3(0.5, 0.5, 10)
 	/** Color y fuerza del destello de un hechizo. */
 	readonly flash = new THREE.Vector4(0, 0, 0, 0)
 
@@ -46,6 +50,8 @@ export class PostProcessing {
 					plunge: { value: 0 },
 					memory: { value: 0 },
 					flash: { value: this.flash },
+					wand: { value: this.wand },
+					touch: { value: this.touch },
 				},
 			}),
 		)
