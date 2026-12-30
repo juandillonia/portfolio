@@ -12,11 +12,7 @@
 		"skipLibCheck": true,
 		"resolveJsonModule": true,
 		"isolatedModules": true,
-		"verbatimModuleSyntax": true,
-		"paths": {
-			"@/*": ["./src/*"],
-			"@content": ["./src/content/fallback.json"]
-		}
+		"verbatimModuleSyntax": true
 	},
 	"include": ["src/**/*.ts", "src/**/*.vue", "vite.config.ts"]
 }

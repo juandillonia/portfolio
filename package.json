@@ -11,7 +11,9 @@
 		"build": "vue-tsc --noEmit && vite build",
 		"preview": "vite preview",
 		"typecheck": "vue-tsc --noEmit",
-		"test": "vitest run"
+		"test": "vitest run",
+		"contenido": "cp ../portfoliogo/internal/portfolio/portfolio.json src/content/fallback.json",
+		"formato": "prettier --write . && sh scripts/format-shaders.sh"
 	},
 	"dependencies": {
 		"@fontsource-variable/eb-garamond": "^6.0.1",

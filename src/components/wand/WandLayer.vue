@@ -167,6 +167,8 @@ onBeforeUnmount(() => {
 }
 
 .wand {
+	/* Fuera de la vista hasta el primer movimiento del mouse. */
+	transform: translate(-100vw, 0);
 	position: fixed;
 	top: 0;
 	left: 0;

@@ -101,10 +101,12 @@ function createLeatherMaterial() {
 					+ smoothstep(0.012, 0.0, abs(fromMiddle - 0.31));
 				float title = smoothstep(0.02, 0.0, abs(vBook.y - 0.62))
 					* step(abs(vBook.x), 0.3);
-				float gilding = step(0.4, vBook.z) * clamp(bands + title, 0., 1.);
+				float gilding = step(0.4, vBook.z)
+					* clamp(bands + title, 0., 1.);
 				vec3 gold = vec3(0.55, 0.36, 0.12);
 				diffuseColor.rgb = mix(diffuseColor.rgb, gold, gilding * 0.85);
-				if (vBook.y > 0.985) diffuseColor.rgb = vec3(0.42, 0.34, 0.22);`,
+				vec3 paper = vec3(0.42, 0.34, 0.22);
+				if (vBook.y > 0.985) diffuseColor.rgb = paper;`,
 			)
 	}
 	return material

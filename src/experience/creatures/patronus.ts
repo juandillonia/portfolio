@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { magic } from '../core/magic'
 import { createRandom } from '../core/random'
+import { pointScale } from '../core/screen'
 import ghostFrag from '../shaders/creatures/ghost.frag.glsl?raw'
 import ghostVert from '../shaders/creatures/ghost.vert.glsl?raw'
 import wispsFrag from '../shaders/creatures/wisps.frag.glsl?raw'
@@ -12,6 +13,8 @@ const SILVER_BLUE = 0x5fa8ff
 /** Cuántas posiciones pasadas se recuerdan para la estela. */
 const TRAIL_LENGTH = 24
 const TRAIL_INTERVAL = 0.035
+/** Alto del ciervo: los animales más chicos llevan menos partículas. */
+const STAG_HEIGHT = 2.16
 
 /** Un patronus: animal de luz con cuerpo de humo y estela de partículas. */
 export class Patronus {
@@ -34,7 +37,10 @@ export class Patronus {
 	private sinceTrail = 0
 
 	static async summon(kind: ModelName, particles: number, scale = 1) {
-		return new Patronus(await loadModel(kind), particles, scale)
+		const model = await loadModel(kind)
+		const box = new THREE.Box3().setFromObject(model.scene, true)
+		const share = Math.min(1, (box.max.y / STAG_HEIGHT) ** 2)
+		return new Patronus(model, Math.round(particles * share), scale)
 	}
 
 	private constructor(model: Model, particles: number, scale: number) {
@@ -44,6 +50,7 @@ export class Patronus {
 		)
 		this.uniforms = {
 			time: magic.time,
+			pointScale,
 			presence: { value: 0 },
 			color: { value: new THREE.Color(SILVER_BLUE) },
 			boneTexture: { value: null },

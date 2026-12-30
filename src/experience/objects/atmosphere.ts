@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { magic } from '../core/magic'
 import { createRandom } from '../core/random'
+import { pointScale } from '../core/screen'
 import noise from '../shaders/lib/noise.glsl?raw'
 import motesFrag from '../shaders/objects/motes.frag.glsl?raw'
 import motesVert from '../shaders/objects/motes.vert.glsl?raw'
@@ -41,6 +42,7 @@ export function createMotes(options: MotesOptions) {
 		blending: THREE.AdditiveBlending,
 		uniforms: {
 			time: magic.time,
+			pointScale,
 			light: magic.light,
 			color: { value: new THREE.Color(color) },
 			size: { value: size },

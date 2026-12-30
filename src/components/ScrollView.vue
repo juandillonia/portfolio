@@ -158,6 +158,7 @@ const wasSent = ref(false)
 	max-width: 52rem;
 	margin: auto;
 	padding: clamp(1.5rem, 6vw, 4.5rem);
+	padding-block: 4.5rem;
 }
 
 .scroll__name {

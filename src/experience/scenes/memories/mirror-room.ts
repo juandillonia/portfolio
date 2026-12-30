@@ -3,6 +3,7 @@ import { createFireLight, LightDimmer } from '../../core/lights'
 import { magic } from '../../core/magic'
 import type { MaterialForge } from '../../core/materials'
 import { createRandom } from '../../core/random'
+import { pointScale } from '../../core/screen'
 import { createLightShaft, createMotes } from '../../objects/atmosphere'
 import { Candles, type CandleSpot } from '../../objects/candles'
 import {
@@ -198,7 +199,7 @@ export class MirrorRoom implements MemoryWorld {
 			new THREE.ShaderMaterial({
 				vertexShader: starsVert,
 				fragmentShader: starsFrag,
-				uniforms: { time: magic.time, reveal: this.reveal },
+				uniforms: { time: magic.time, pointScale, reveal: this.reveal },
 				transparent: true,
 				depthWrite: false,
 				blending: THREE.AdditiveBlending,

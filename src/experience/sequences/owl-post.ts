@@ -17,7 +17,7 @@ export function sendOwl(office: Office, audio: AudioEngine) {
 	const home = office.owlHome.clone()
 	const leave = new THREE.CatmullRomCurve3([
 		home,
-		point(1.9, 2.3, 1.7),
+		home.clone().add(point(-0.6, 0.8, 0.6)),
 		point(-0.6, 2.75, 2),
 		point(-2.6, 3.2, 0.2),
 		point(-1.5, 3.5, -2.6),
@@ -29,7 +29,7 @@ export function sendOwl(office: Office, audio: AudioEngine) {
 		point(0.6, 5.2, -13),
 		point(0.3, 4, -6.5),
 		point(1.5, 3, -2.5),
-		point(2.6, 2.4, -0.6),
+		home.clone().add(point(-0.15, 0.88, -0.95)),
 		home,
 	])
 	const flight = { out: 0, back: 0, window: 0 }

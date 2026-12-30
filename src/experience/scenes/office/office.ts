@@ -19,19 +19,20 @@ import {
 	createRuneCircle,
 	createSmallVials,
 } from './furniture'
+import { layoutFor, type OfficeLayout } from './layout'
 import { buildRoom } from './room'
 
 /** Altura del escalón donde se apoya el pensadero. */
 const DAIS_HEIGHT = 0.3
 
-const VIALS: { id: MemoryId; color: number; position: number[] }[] = [
-	{ id: 'experience', color: 0x6fb4ff, position: [-1.38, 2.12, 0.62] },
-	{ id: 'projects', color: 0xffb45e, position: [-0.5, 2.42, 0.2] },
-	{ id: 'hobbies', color: 0x74e6b0, position: [0.5, 2.42, 0.2] },
-	{ id: 'about', color: 0xc79bff, position: [1.38, 2.12, 0.62] },
-]
-
-const PERCH_POSITION = new THREE.Vector3(2.75, 0, 0.35)
+const VIAL_COLORS: Record<MemoryId, number> = {
+	experience: 0x6fb4ff,
+	projects: 0xffb45e,
+	hobbies: 0x74e6b0,
+	about: 0xc79bff,
+}
+/** Altura del travesaño donde se apoya la lechuza. */
+const PERCH_HEIGHT = 1.52
 
 /** Despacho circular: el punto de partida de toda la experiencia. */
 export class Office implements Stage {
@@ -40,13 +41,15 @@ export class Office implements Stage {
 	readonly strand = new MemoryStrand()
 	readonly vials = new Map<MemoryId, Vial>()
 	/** Donde se posa la lechuza. */
-	readonly owlHome = PERCH_POSITION.clone().setY(1.52)
+	readonly owlHome = new THREE.Vector3()
 	owl: Owl | null = null
 
 	private candles: Candles
 	private armillary: Armillary
 	private dimmer: LightDimmer
 	private windowMaterial: THREE.ShaderMaterial
+	private perch = createPerch()
+	private layout = layoutFor(1, 0)
 
 	constructor(
 		renderer: THREE.WebGLRenderer,
@@ -71,16 +74,13 @@ export class Office implements Stage {
 		desk.rotation.y = 0.75
 		this.armillary = armillary
 
-		const perch = createPerch()
-		perch.position.copy(PERCH_POSITION)
-
 		this.scene.add(
 			room,
 			this.pensieve.group,
 			this.strand.mesh,
 			this.candles.group,
 			desk,
-			perch,
+			this.perch,
 			createSmallVials(),
 			createRuneCircle(DAIS_HEIGHT),
 			createMotes({
@@ -93,6 +93,13 @@ export class Office implements Stage {
 		this.addVials()
 		this.addLights(quality)
 		this.dimmer = new LightDimmer(this.scene)
+		this.arrange(this.layout)
+	}
+
+	/** Acomoda los objetos según la forma de la pantalla. */
+	resize(width: number, height: number) {
+		const layout = layoutFor(width, height)
+		if (layout !== this.layout) this.arrange(layout)
 	}
 
 	async loadOwl() {
@@ -109,8 +116,7 @@ export class Office implements Stage {
 
 	/** Posición de reposo de un frasco. */
 	vialHome(id: MemoryId) {
-		const { position } = VIALS.find((vial) => vial.id === id)!
-		return new THREE.Vector3(...(position as [number, number, number]))
+		return new THREE.Vector3(...this.layout.vials[id])
 	}
 
 	update(dt: number) {
@@ -122,10 +128,21 @@ export class Office implements Stage {
 		for (const vial of this.vials.values()) vial.update(dt)
 	}
 
-	private addVials() {
-		VIALS.forEach(({ id, color }, index) => {
-			const vial = new Vial(color, index + 1)
+	private arrange(layout: OfficeLayout) {
+		this.layout = layout
+		for (const [id, vial] of this.vials) {
 			vial.object.position.copy(this.vialHome(id))
+		}
+		this.perch.position.set(...layout.perch)
+		this.owlHome.copy(this.perch.position)
+		this.owlHome.y += PERCH_HEIGHT
+		this.owl?.object.position.copy(this.owlHome)
+	}
+
+	private addVials() {
+		const colors = Object.entries(VIAL_COLORS) as [MemoryId, number][]
+		colors.forEach(([id, color], index) => {
+			const vial = new Vial(color, index + 1)
 			this.vials.set(id, vial)
 
 			// El frasco cuelga de un grupo propio que lo hace flotar.

@@ -10,6 +10,7 @@ import { magic } from './core/magic'
 import { MaterialForge } from './core/materials'
 import { PostProcessing } from './core/post-processing'
 import { detectQuality } from './core/quality'
+import { updatePointScale } from './core/screen'
 import { createMemory } from './scenes/memories/create-memory'
 import { Office } from './scenes/office/office'
 import type { MemoryWorld, Stage } from './scenes/stage'
@@ -22,8 +23,12 @@ import type { SpellId } from './spells/spells'
 export type HotspotId = MemoryId | 'owl'
 
 const HOME_SHOT = { position: [0, 2.15, 5.1], target: [0, 1.75, 0] } as const
-const DARK_SHOT = { position: [0, 1.9, 6.3], target: [0, 1.5, 0] } as const
-const OWL_SHOT = { position: [1.5, 1.95, 2.5], target: [2.6, 1.75, 0.2] }
+const DARK_SHOT = { position: [0, 1.9, 5.7], target: [0, 1.9, 0] } as const
+/** Toma de la lechuza, medida desde su percha. */
+const OWL_SHOT = {
+	position: new THREE.Vector3(-1.25, 0.43, 2.15),
+	target: new THREE.Vector3(-0.15, 0.23, -0.15),
+}
 const PREVIEW_SIZE = 512
 /** Si un cuadro tarda más que esto (ms), se baja la resolución. */
 const SLOW_FRAME = 26
@@ -181,11 +186,12 @@ export class Experience {
 	/** Se acerca a la percha, dejando lugar para el pergamino. */
 	approachOwl() {
 		this.audio.play('owl')
-		const [x, y, z] = OWL_SHOT.position as [number, number, number]
-		const target = OWL_SHOT.target as [number, number, number]
+		const home = this.office.owlHome
+		const position = home.clone().add(OWL_SHOT.position).toArray()
+		const target = home.clone().add(OWL_SHOT.target).toArray()
 		this.sequence = gsap
 			.timeline()
-			.to(this.rig.shot.position, moveTo([x, y, z], 2), 0)
+			.to(this.rig.shot.position, moveTo(position, 2), 0)
 			.to(this.rig.shot.target, moveTo(target, 2), 0)
 			.to(this.rig.shift, { ...this.panelShift(), duration: 2 }, 0)
 		return this.sequence.then()
@@ -195,6 +201,7 @@ export class Experience {
 	async dispatchOwl() {
 		const flight = sendOwl(this.office, this.audio)
 		await this.goHome()
+		this.sequence = flight
 		return flight
 	}
 
@@ -245,6 +252,8 @@ export class Experience {
 		this.renderer.setSize(width, height, false)
 		this.post.resize(width, height, this.pixelRatio)
 		this.rig.resize(width, height)
+		updatePointScale(height, this.pixelRatio)
+		this.office.resize(width, height)
 	}
 
 	private frame(now: number) {

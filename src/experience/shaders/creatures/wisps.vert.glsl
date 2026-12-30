@@ -5,7 +5,7 @@ uniform highp sampler2D boneTexture;
 uniform mat4 rootInverse;
 // Posiciones anteriores del animal: xyz y hacia dónde miraba.
 uniform vec4 trail[TRAIL];
-uniform float time, presence, size, spread, animalScale;
+uniform float time, presence, size, spread, animalScale, pointScale;
 varying float vAge, vSeed;
 
 mat4 bone(float i) {
@@ -43,7 +43,7 @@ void main() {
 	vAge = age;
 	vSeed = seed;
 	vec4 mv = viewMatrix * vec4(p, 1.);
-	gl_PointSize =
-	    clamp(size * (.5 + seed) * (1. + age * 1.8) / -mv.z, 1., 34.);
+	float point = size * (.5 + seed) * (1. + age * 1.8) / -mv.z;
+	gl_PointSize = max(min(point, 34.) * pointScale, 1.);
 	gl_Position = projectionMatrix * mv;
 }

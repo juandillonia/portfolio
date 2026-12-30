@@ -94,8 +94,8 @@ function paintSnowy(scene: THREE.Group) {
 			const isPupil = hsl.l < 0.025
 			if (!isEye && !isPupil) {
 				const white = THREE.MathUtils.smoothstep(hsl.l, 0.03, 0.2)
-				color.setRGB(0.24, 0.23, 0.23)
-				color.lerp(new THREE.Color(0.86, 0.87, 0.9), white)
+				color.setRGB(0.16, 0.15, 0.15)
+				color.lerp(new THREE.Color(0.56, 0.57, 0.6), white)
 			}
 			color.toArray(painted, i * 3)
 		}

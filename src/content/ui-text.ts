@@ -40,7 +40,7 @@ const es = {
 	letterMessage: 'Tu mensaje',
 	letterPlaceholder: 'Escribí acá lo que quieras contarme…',
 	letterName: 'Tu nombre',
-	letterEmail: 'Tu mail, para que pueda responderte',
+	letterEmail: 'Tu mail, para responderte',
 	letterSend: 'Lacrar y enviar',
 	letterSending: 'Lacrando…',
 	letterCancel: 'Guardar para después',

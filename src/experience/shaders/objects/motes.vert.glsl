@@ -1,5 +1,5 @@
 attribute float seed;
-uniform float time, size;
+uniform float time, size, pointScale;
 varying float vA;
 void main() {
 	vec3 p = position;
@@ -8,6 +8,6 @@ void main() {
 	     .6;
 	vec4 mv = modelViewMatrix * vec4(p, 1.);
 	vA = .35 + .65 * sin(time * (.4 + seed) + seed * 60.);
-	gl_PointSize = min(size * (1. + seed) * 6. / -mv.z, 26.);
+	gl_PointSize = min(size * (1. + seed) * 6. / -mv.z, 26.) * pointScale;
 	gl_Position = projectionMatrix * mv;
 }

@@ -18,7 +18,7 @@ import type { MemoryWorld } from '../stage'
 const SHORE_Z = -9
 const TREE_COUNT = 90
 /** Elipse por la que corre cada patronus, frente a la cámara. */
-const RUN_WIDTH = 2.1
+const RUN_WIDTH = 1.7
 const RUN_DEPTH = 1.5
 const RUN_SPEED = 0.62
 
@@ -99,7 +99,7 @@ export class Forest implements MemoryWorld {
 			const angle = -time * RUN_SPEED + index * 2.1
 			patronus.moveTo(
 				new THREE.Vector3(
-					0.35 + Math.cos(angle) * RUN_WIDTH,
+					-0.1 + Math.cos(angle) * RUN_WIDTH,
 					0.05,
 					-0.4 + Math.sin(angle) * RUN_DEPTH,
 				),

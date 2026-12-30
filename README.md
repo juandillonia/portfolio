@@ -1,0 +1,86 @@
+# Portfolio de Juan Cruz Dillon: el pensadero
+
+Sitio inmersivo en español e inglés. Se entra con un _Lumos_ al despacho,
+se elige un frasco de recuerdo, se lo vuelca en el pensadero y se cae
+adentro. El contacto es una lechuza que lleva la carta por mail.
+
+Este repositorio es el frontend (Vite, Vue 3 y Three.js). La API en Go y la
+base de datos están en
+[portfoliogo](https://github.com/juandillonia/portfoliogo).
+
+## Cómo levantarlo
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+```
+
+El sitio funciona solo, con una copia local del contenido. Para mandar
+lechuzas y descargar el CV hace falta la API en `localhost:8080`.
+
+| Comando             | Qué hace                                    |
+| ------------------- | ------------------------------------------- |
+| `npm run dev`       | Servidor de desarrollo                      |
+| `npm run build`     | Revisa tipos y arma `dist/`                 |
+| `npm test`          | Prueba los hechizos y el contenido          |
+| `npm run contenido` | Copia el contenido desde `../portfoliogo`   |
+| `npm run formato`   | Ordena el código: tabs de 4 y 80 caracteres |
+
+## Dónde está cada cosa
+
+```
+src/
+├── content/        Textos y datos. Nada de lógica visual.
+│   ├── fallback.json   Copia local de tu experiencia y proyectos
+│   ├── ui-text.ts      Botones y mensajes, en los dos idiomas
+│   └── api.ts          Pedidos al backend
+├── composables/    Estado que comparten los componentes
+│   ├── use-journey.ts  En qué lugar está la persona y a dónde puede ir
+│   └── use-language.ts Idioma elegido
+├── components/     Interfaz en Vue, encima del 3D
+│   ├── memory/         Panel de cada recuerdo
+│   ├── letter/         Carta para la lechuza
+│   └── wand/           Varita, chispas y trazos
+├── experience/     Todo lo 3D
+│   ├── experience.ts   Punto de entrada: Vue solo habla con esta clase
+│   ├── core/           Cámara, luces, materiales, imagen final, calidad
+│   ├── scenes/         Lugares: despacho y los cuatro recuerdos
+│   ├── objects/        Pensadero, frascos, velas, libros
+│   ├── creatures/      Patronus y lechuza
+│   ├── sequences/      Animaciones largas: inmersión y vuelo
+│   ├── spells/         Hechizos y lectura de los gestos
+│   ├── audio/          Sonidos, generados en el momento
+│   └── shaders/        Código de la placa de video (GLSL)
+└── styles/         Estilos compartidos
+```
+
+## Cómo cambiar algo
+
+- **Un proyecto, trabajo o hobby:** editá `portfolio.json` en `portfoliogo`
+  y después corré `npm run contenido` acá.
+- **Un texto de la interfaz:** `src/content/ui-text.ts`.
+- **La animación de entrada al pensadero:** `sequences/dive.ts`, contada
+  paso a paso.
+- **Un hechizo nuevo:** el gesto en `spells/spells.ts` y su efecto en
+  `spells/spell-caster.ts`.
+- **La posición de los frascos:** `scenes/office/layout.ts`.
+
+## Direcciones útiles
+
+- `/experiencia`, `/proyectos`, `/hobbies`, `/sobre-mi` y `/lechuza` llevan
+  directo a cada lugar.
+- `/pergamino` es la versión de lectura, sin 3D.
+- `?calidad=alta` o `?calidad=baja` fuerza la calidad gráfica.
+
+Si la API vive en otro dominio, definí `VITE_API_URL` antes de compilar.
+TypeScript queda en la versión 6 porque `vue-tsc` todavía no es compatible
+con la 7.
+
+## Créditos
+
+- Homenaje de un fan, sin relación con los dueños de la saga. No usa música,
+  logos ni imágenes de las películas.
+- Modelos de animales de Polyfork, licencia
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es),
+  modificados: se comprimieron y se cambiaron sus colores.
+- Letras: Cinzel, IM Fell English, EB Garamond y Pinyon Script (OFL).
