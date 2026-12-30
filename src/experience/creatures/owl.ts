@@ -79,7 +79,8 @@ function paintSnowy(scene: THREE.Group) {
 	scene.traverse((node) => {
 		const mesh = node as THREE.Mesh
 		if (!mesh.isMesh) return
-		mesh.castShadow = true
+		// Vuela: su sombra quedaría fija en la pared.
+		mesh.castShadow = false
 		mesh.frustumCulled = false
 		mesh.geometry = mesh.geometry.clone()
 		mesh.geometry.computeVertexNormals()

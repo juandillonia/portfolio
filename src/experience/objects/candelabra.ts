@@ -4,7 +4,7 @@ import { Candles, type CandleSpot } from './candles'
 import { createTube } from './gothic'
 import { turn } from './lathe'
 
-const IRON = new THREE.MeshStandardMaterial({
+export const IRON = new THREE.MeshStandardMaterial({
 	color: 0x2b2622,
 	metalness: 0.85,
 	roughness: 0.52,

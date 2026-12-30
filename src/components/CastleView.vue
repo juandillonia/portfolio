@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useJourney } from '../composables/use-journey'
 import { useLanguage } from '../composables/use-language'
+import { useWalkKeys } from '../composables/use-walk-keys'
 import { Experience } from '../experience/experience'
 import LetterScreen from './letter/LetterScreen.vue'
 import MemoryScreen from './memory/MemoryScreen.vue'
@@ -14,7 +15,8 @@ import WandLayer from './wand/WandLayer.vue'
 const canvas = ref<HTMLCanvasElement>()
 const isBookOpen = ref(false)
 const { place, experience, portfolio, isReady } = useJourney()
-const { text } = useLanguage()
+const { text, language } = useLanguage()
+useWalkKeys()
 
 function handleResize() {
 	experience.value?.resize()
@@ -24,10 +26,14 @@ onMounted(async () => {
 	// Las tapas y los estandartes se dibujan con esta letra.
 	await document.fonts.load('700 40px Cinzel')
 	experience.value = new Experience(canvas.value!, portfolio.value)
+	experience.value.audio.setLanguage(language.value)
 	window.addEventListener('resize', handleResize)
 	await experience.value.load()
 	isReady.value = true
 })
+
+/** La voz de los hechizos habla el idioma del sitio. */
+watch(language, (value) => experience.value?.audio.setLanguage(value))
 
 onBeforeUnmount(() => {
 	window.removeEventListener('resize', handleResize)

@@ -9,7 +9,6 @@ import MemorySheet from './MemorySheet.vue'
 
 /** Cuánto se avanza por cada unidad de la rueda del mouse. */
 const WHEEL_STEP = 0.0025
-const KEY_STEP = 0.5
 /** En estos recuerdos hay que caminar para llegar a todo. */
 const LONG_MEMORIES = ['experience', 'projects']
 
@@ -73,17 +72,9 @@ function handleKey(event: KeyboardEvent) {
 		if (isReading) closeStop()
 		else void leaveMemory()
 	}
-	const direction = {
-		ArrowUp: 1,
-		ArrowRight: 1,
-		ArrowDown: -1,
-		ArrowLeft: -1,
-	}[event.key]
-	if (!direction) return
-	if (!isReading) walk(direction * KEY_STEP)
-	else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-		openStop(stop.value! + direction)
-	}
+	if (!isReading) return
+	if (event.key === 'ArrowRight') openStop(stop.value! + 1)
+	if (event.key === 'ArrowLeft') openStop(stop.value! - 1)
 }
 
 onMounted(() => {

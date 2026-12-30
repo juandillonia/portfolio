@@ -40,20 +40,41 @@ export function createKeyLight(options: KeyLightOptions) {
 	light.shadow.bias = -0.0004
 	light.shadow.normalBias = 0.025
 	light.shadow.radius = 5
+	// Casi nada se mueve: la sombra se dibuja una sola vez.
 	light.shadow.autoUpdate = false
 	light.shadow.needsUpdate = true
 	return light
 }
 
-/**
- * Vuelve a dibujar las sombras de una escena. Casi nada se mueve, así que
- * se hace solo cuando hace falta en vez de en cada cuadro.
- */
-export function refreshShadows(scene: THREE.Scene) {
-	scene.traverse((object) => {
-		const light = object as THREE.SpotLight
-		if (light.isSpotLight) light.shadow.needsUpdate = true
-	})
+interface SkyLightOptions {
+	from: [number, number, number]
+	to: [number, number, number]
+	color: number
+	intensity: number
+	/** Metros que cubre la sombra hacia cada lado. */
+	area: number
+	shadowSize: number
+}
+
+/** Luz pareja que viene de muy lejos: la luna o un techo de velas. */
+export function createSkyLight(options: SkyLightOptions) {
+	const { from, to, color, intensity, area, shadowSize } = options
+	const light = new THREE.DirectionalLight(color, intensity)
+	light.position.set(...from)
+	light.target.position.set(...to)
+	light.target.updateMatrixWorld()
+	light.castShadow = true
+	light.shadow.mapSize.setScalar(shadowSize)
+	const { camera } = light.shadow
+	camera.left = camera.bottom = -area
+	camera.right = camera.top = area
+	camera.far = 70
+	light.shadow.bias = -0.0005
+	light.shadow.normalBias = 0.04
+	light.shadow.radius = 4
+	light.shadow.autoUpdate = false
+	light.shadow.needsUpdate = true
+	return light
 }
 
 /** Todo lo sólido proyecta y recibe sombra. */

@@ -100,8 +100,9 @@ export function useJourney() {
 		experience.value!.openMemoryStop(null)
 	}
 
-	/** Avanza (o retrocede) por el recuerdo, sin abrir nada. */
+	/** Avanza (o retrocede) sin abrir nada. Con `1` se da un paso. */
 	function walk(distance: number) {
+		if (place.value === 'office') experience.value!.walkOffice(distance)
 		if (place.value !== 'memory' || stop.value !== null) return
 		const last = stopCount.value - 1
 		steps.value = Math.min(Math.max(steps.value + distance, 0), last)

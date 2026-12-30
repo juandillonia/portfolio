@@ -65,8 +65,8 @@ src/
   `spells/spell-caster.ts`.
 - **Tu foto:** `public/juan-cruz.jpg`. Conviene que sea cuadrada y de 800
   píxeles o más.
-- **La voz de un hechizo:** reemplazá su archivo en `public/voces/`. Podés
-  grabar la tuya.
+- **La voz de un hechizo:** reemplazá su archivo en `public/voces/es` o
+  `public/voces/en`. Podés grabar la tuya.
 - **La posición de los frascos:** `scenes/office/layout.ts`.
 
 ## Direcciones útiles
@@ -90,6 +90,7 @@ con la 7.
 - Modelos de animales de Polyfork, licencia
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.es),
   modificados: se comprimieron y se cambiaron sus colores.
-- Voz de los hechizos: generada con Piper, entrenada con
+- Voces de los hechizos, generadas con Piper. En inglés, entrenada con
   [VCTK](https://datashare.ed.ac.uk/handle/10283/3443), licencia CC BY 4.0.
+  En español, la voz `es_MX-ald`, de dominio público (Unlicense).
 - Letras: Cinzel, IM Fell English, EB Garamond y Pinyon Script (OFL).

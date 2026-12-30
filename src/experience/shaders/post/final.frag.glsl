@@ -22,8 +22,8 @@ uniform float saturation, exposure;
 // AgX: la curva de color que imita la película de cine. Las luces fuertes se
 // aclaran en vez de quemarse en naranja.
 vec3 film(vec3 color) {
-	const mat3 toFilm = mat3(.8424, .0423, .0424, .0784, .8785, .0784, .0792,
-	                         .0792, .8791);
+	const mat3 toFilm =
+	    mat3(.8424, .0423, .0424, .0784, .8785, .0784, .0792, .0792, .8791);
 	const mat3 fromFilm = mat3(1.1969, -.0529, -.0530, -.0980, 1.1519, -.0980,
 	                           -.0990, -.0990, 1.1511);
 	vec3 x = log2(max(toFilm * color, 1e-6));

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { HIDDEN_IN_WATER } from './layers'
 
 /** Dónde está y hacia dónde mira la cámara. Animable con GSAP. */
 export interface Shot {
@@ -23,9 +24,16 @@ export class CameraRig {
 	/** Corre el centro de la imagen para dejarle lugar al texto (-1 a 1). */
 	readonly shift = { x: 0, y: 0 }
 
+	/** Pasos dados hacia adelante desde la toma, en metros. */
+	stride = 0
+
 	private pointer = new THREE.Vector2()
 	private smoothPointer = new THREE.Vector2()
 	private size = new THREE.Vector2(1, 1)
+
+	constructor() {
+		this.camera.layers.enable(HIDDEN_IN_WATER)
+	}
 
 	setPointer(x: number, y: number) {
 		this.pointer.set(x, y)
@@ -42,6 +50,7 @@ export class CameraRig {
 	applyShot() {
 		this.camera.position.copy(this.shot.position)
 		this.camera.lookAt(this.shot.target)
+		this.camera.translateZ(-this.stride)
 	}
 
 	/** Suma el movimiento del puntero y el corrimiento de imagen. */

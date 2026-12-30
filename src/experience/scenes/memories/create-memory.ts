@@ -3,7 +3,7 @@ import type { MemoryId, Portfolio } from '../../../content/types'
 import type { MaterialForge } from '../../core/materials'
 import type { Quality } from '../../core/quality'
 import type { MemoryWorld } from '../stage'
-import { Forest } from './forest'
+import { Forest } from './forest/forest'
 import { GreatHall } from './great-hall'
 import { Library } from './library'
 import { MirrorRoom } from './mirror-room'
@@ -21,9 +21,14 @@ export async function createMemory(
 ): Promise<MemoryWorld> {
 	switch (id) {
 		case 'experience':
-			return new GreatHall(forge, environment, portfolio.experiences)
+			return new GreatHall(
+				forge,
+				environment,
+				quality,
+				portfolio.experiences,
+			)
 		case 'projects':
-			return new Library(forge, environment, portfolio.projects)
+			return new Library(forge, environment, quality, portfolio.projects)
 		case 'hobbies': {
 			const forest = new Forest(forge, quality, portfolio.hobbies)
 			await forest.load().catch(console.warn)
@@ -34,6 +39,7 @@ export async function createMemory(
 			return new MirrorRoom(
 				forge,
 				environment,
+				quality,
 				skills.length,
 				STUDIES_TITLE,
 			)

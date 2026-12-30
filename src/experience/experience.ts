@@ -6,6 +6,8 @@ import { CameraRig, type Shot } from './core/camera-rig'
 import { createEnvironment } from './core/environment'
 import { updateLevitation } from './core/levitation'
 import { SpellLights } from './core/lights'
+import { captureReflections } from './core/reflections'
+import { HIDDEN_IN_WATER } from './core/layers'
 import { magic } from './core/magic'
 import { MaterialForge } from './core/materials'
 import { PostProcessing } from './core/post-processing'
@@ -29,6 +31,8 @@ const OWL_SHOT = {
 	position: new THREE.Vector3(-1.25, 0.43, 2.15),
 	target: new THREE.Vector3(-0.15, 0.23, -0.15),
 }
+/** Hasta dónde se puede caminar en el despacho (metros). */
+const OFFICE_WALK = { min: -0.5, max: 2.2, speed: 2.2 }
 const PREVIEW_SIZE = 512
 /** Dentro de un recuerdo la mirada sigue mucho más a la varita. */
 const MEMORY_FREEDOM = 7
@@ -71,8 +75,9 @@ export class Experience {
 
 	private sequence: gsap.core.Timeline | null = null
 	private memoryMix = () => 0
-	/** Hasta dónde se caminó dentro del recuerdo. */
+	/** Hasta dónde se caminó dentro del recuerdo, o en el despacho. */
 	private progress = 0
+	private officeStride = 0
 	private openStop: number | null = null
 	private hoveredStop: number | null = null
 	/** Avisa qué detalle (una habilidad) está bajo la varita. */
@@ -100,6 +105,7 @@ export class Experience {
 		// El color final lo resuelve el último paso de imagen.
 		this.renderer.toneMapping = THREE.NoToneMapping
 		this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace
+		this.previewCamera.layers.enable(HIDDEN_IN_WATER)
 		this.pixelRatio = Math.min(
 			window.devicePixelRatio,
 			this.quality.maxPixelRatio,
@@ -167,6 +173,7 @@ export class Experience {
 		const memory = await this.loadMemory(id)
 		this.memory = memory
 		this.progress = 0
+		this.officeStride = 0
 		this.openMemoryStop(null)
 
 		const { timeline, memoryMix } = diveIn(this.diveContext(memory), id)
@@ -200,6 +207,7 @@ export class Experience {
 
 	/** Se acerca a la percha, dejando lugar para el pergamino. */
 	approachOwl() {
+		this.officeStride = 0
 		this.audio.play('owl')
 		const home = this.office.owlHome
 		const position = home.clone().add(OWL_SHOT.position).toArray()
@@ -218,6 +226,13 @@ export class Experience {
 		await this.goHome()
 		this.sequence = flight
 		return flight
+	}
+
+	/** Camina hacia el pensadero, o se aleja. */
+	walkOffice(distance: number) {
+		const { min, max, speed } = OFFICE_WALK
+		const wanted = this.officeStride + distance * speed
+		this.officeStride = THREE.MathUtils.clamp(wanted, min, max)
 	}
 
 	/** Camina por el recuerdo: de 0 a la última parada. */
@@ -335,6 +350,12 @@ export class Experience {
 			this.approach(this.memoryShot(this.memory), dt)
 			this.memory.followCamera?.(this.rig.camera)
 		}
+		this.rig.stride = THREE.MathUtils.damp(
+			this.rig.stride,
+			this.officeStride,
+			6,
+			dt,
+		)
 		this.rig.applyShot()
 		const parallax = this.rig.parallax
 		if (this.reducedMotion) this.rig.parallax = 0
@@ -349,7 +370,7 @@ export class Experience {
 
 	/** Lleva la cámara hacia una toma, sin saltos. */
 	private approach({ position, target }: Shot, dt: number) {
-		const pace = this.reducedMotion ? 30 : 2.4
+		const pace = this.reducedMotion ? 30 : 4
 		const step = 1 - Math.exp(-dt * pace)
 		this.rig.shot.position.lerp(position, step)
 		this.rig.shot.target.lerp(target, step)
@@ -465,6 +486,14 @@ export class Experience {
 		)
 		this.lightsOf(memory)
 		this.aimPreview(memory)
+		// Cada lugar se refleja a sí mismo en sus metales y sus pisos.
+		const { environment } = captureReflections(
+			this.renderer,
+			memory.scene,
+			this.previewCamera.position,
+			this.quality.reflectionSize,
+		)
+		memory.scene.environment = environment
 		await this.renderer.compileAsync(memory.scene, this.previewCamera)
 		return memory
 	}

@@ -1,15 +1,24 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MIRROR_GRADE } from '../../core/grade'
-import { createFireLight, LightDimmer } from '../../core/lights'
+import {
+	createFireLight,
+	createKeyLight,
+	enableShadows,
+	LightDimmer,
+} from '../../core/lights'
 import { makeLevitable } from '../../core/levitation'
 import { magic } from '../../core/magic'
 import type { MaterialForge } from '../../core/materials'
+import type { Quality } from '../../core/quality'
 import { createRandom } from '../../core/random'
 import { pointScale } from '../../core/screen'
+import { mergeStatic } from '../../core/static-scene'
 import { createLightShaft, createMotes } from '../../objects/atmosphere'
 import { Candles, type CandleSpot } from '../../objects/candles'
 import {
 	createArchFrame,
+	createTracery,
 	createTube,
 	createWindow,
 	traceLancet,
@@ -19,10 +28,12 @@ import mirrorFrag from '../../shaders/memories/mirror.frag.glsl?raw'
 import plainVert from '../../shaders/memories/plain.vert.glsl?raw'
 import starsFrag from '../../shaders/memories/stars.frag.glsl?raw'
 import starsVert from '../../shaders/memories/stars.vert.glsl?raw'
+import { turnSmooth } from '../../objects/lathe'
 import { Armillary } from '../office/furniture'
 import { PHOTO_URL } from '../../../content/photo'
 import type { MemoryWorld } from '../stage'
 import { MagicBook } from './magic-book'
+import { createMirrorFrame } from './mirror-frame'
 
 const MIRROR_WIDTH = 1.9
 const MIRROR_HEIGHT = 3.7
@@ -68,6 +79,7 @@ export class MirrorRoom implements MemoryWorld {
 	constructor(
 		private forge: MaterialForge,
 		environment: THREE.Texture,
+		quality: Quality,
 		skillCount: number,
 		studiesTitle: string,
 	) {
@@ -78,6 +90,7 @@ export class MirrorRoom implements MemoryWorld {
 
 		this.buildRoom()
 		this.buildMirror()
+		enableShadows(this.scene)
 		this.buildConstellation(skillCount)
 		this.buildCandles()
 		this.studies = new MagicBook(studiesTitle, 4)
@@ -85,18 +98,39 @@ export class MirrorRoom implements MemoryWorld {
 		this.studies.object.rotation.y = -0.5
 		this.buildPedestal()
 		this.scene.add(this.studies.object)
+		const key = createKeyLight({
+			from: [-3.4, 6.2, 3.6],
+			to: [0.3, 1.4, MIRROR_Z],
+			color: 0xffc891,
+			intensity: 62,
+			angle: 0.8,
+			shadowSize: quality.shadowSize,
+			isFire: true,
+		})
+		const moon = createKeyLight({
+			from: [4.6, 6.4, -2.6],
+			to: [0.6, 0, 1.2],
+			color: 0x9dbcff,
+			intensity: 80,
+			angle: 0.7,
+			shadowSize: quality.shadowSize,
+		})
 		this.scene.add(
-			new THREE.HemisphereLight(0x3b4c74, 0x2a1609, 0.8),
+			key,
+			key.target,
+			moon,
+			moon.target,
+			new THREE.HemisphereLight(0x3b4c74, 0x2a1609, 0.45),
 			createFireLight(-2.6, 1.9, -0.9, 14, 9),
 			createFireLight(2.6, 1.9, -0.9, 14, 9),
-			createFireLight(0, 3.2, 3, 10, 10),
 		)
 		this.dimmer = new LightDimmer(this.scene)
 	}
 
 	exploreShot(progress: number) {
 		return {
-			position: new THREE.Vector3((progress - 1) * 0.6, 1.9, 5),
+			// Se camina hacia el espejo.
+			position: new THREE.Vector3(0, 1.9, 5 - progress * 1.1),
 			target: new THREE.Vector3(0, 2, MIRROR_Z),
 		}
 	}
@@ -168,10 +202,10 @@ export class MirrorRoom implements MemoryWorld {
 	private buildPedestal() {
 		const { x, y, z } = this.hotspots[SKILLS_STOP]!
 		const pedestal = new THREE.Mesh(
-			new THREE.CylinderGeometry(0.24, 0.32, y - 0.8, 10),
+			createPedestal(y - 0.8),
 			this.forge.create('carved', 1, 1),
 		)
-		pedestal.position.set(x, (y - 0.8) / 2, z)
+		pedestal.position.set(x, 0, z)
 		this.armillary.object.position.set(x, y, z)
 		makeLevitable(this.armillary.object, 0.7)
 		makeLevitable(this.studies.object, 0.4)
@@ -180,23 +214,24 @@ export class MirrorRoom implements MemoryWorld {
 
 	private buildRoom() {
 		const floor = new THREE.Mesh(
-			new THREE.PlaneGeometry(16, 16),
+			new THREE.PlaneGeometry(16, 18),
 			this.forge.create('flag', 5, 5),
 		)
 		floor.rotation.x = -Math.PI / 2
 		const wall = new THREE.Mesh(
 			new THREE.PlaneGeometry(16, 9),
-			this.forge.create('stone', 4, 4),
+			this.forge.create('stone', 4, 2.6),
 		)
 		wall.position.set(0, 4.5, -3.5)
-		this.scene.add(floor, wall)
+		const decor = new THREE.Group()
+		decor.add(floor, wall)
 
 		const carved = this.forge.create('carved', 1, 5)
-		const column = new THREE.CylinderGeometry(0.24, 0.3, 7, 14)
+		const column = createClusteredColumn()
 		for (const x of [-5.6, -3.1, 3.1, 5.6]) {
 			const pillar = new THREE.Mesh(column, carved)
-			pillar.position.set(x, 3.5, -3.2)
-			this.scene.add(pillar)
+			pillar.position.set(x, 0, -3.2)
+			decor.add(pillar)
 		}
 		for (const x of [-4.35, 4.35]) {
 			const pane = createWindow(1.3, 4, [x > 0 ? -1 : 1, 3])
@@ -209,15 +244,36 @@ export class MirrorRoom implements MemoryWorld {
 			const shaft = createLightShaft(1.1, 5.5, 0x7fa8e0, 0.12)
 			shaft.position.set(x, 4.8, -3.2)
 			shaft.rotation.set(-0.7, 0, x > 0 ? -0.2 : 0.2)
-			this.scene.add(pane, frame, shaft)
+			const tracery = new THREE.Mesh(createTracery(1.3, 4), carved)
+			tracery.position.copy(pane.position).setZ(-3.4)
+			decor.add(frame, tracery)
+			this.scene.add(pane, shaft)
 		}
-		const arch = Array.from({ length: 13 }, (_, i) => {
-			const x = (i / 6 - 1) * 3.1
-			const rise = Math.pow(1 - Math.abs(x) / 3.1, 0.6) * 2.3
-			return new THREE.Vector3(x, 5.4 + rise, -3.2)
-		})
-		this.scene.add(new THREE.Mesh(createTube(arch, 0.16, 40), carved))
+		// Bóveda de crucería: un arco de frente y dos que vienen hacia acá.
+		for (const [toX, toZ] of [
+			[3.1, -3.2],
+			[5.6, 4],
+			[1.2, 4],
+		] as const) {
+			for (const side of [-1, 1]) {
+				const rib = createRib(side * -3.1, side * toX, toZ)
+				decor.add(new THREE.Mesh(rib, carved))
+			}
+		}
+		// Dos escalones levantan el espejo del piso.
+		for (const [level, size] of [
+			[0, 1],
+			[1, 0.86],
+		] as const) {
+			const step = new THREE.Mesh(
+				new THREE.BoxGeometry(5 * size, 0.09, 2.1 * size),
+				this.forge.create('flag', 2, 1),
+			)
+			step.position.set(0, 0.045 + level * 0.09, MIRROR_Z)
+			decor.add(step)
+		}
 		this.scene.add(
+			mergeStatic(decor),
 			createMotes({
 				count: 500,
 				area: [9, 5, 8],
@@ -228,11 +284,6 @@ export class MirrorRoom implements MemoryWorld {
 	}
 
 	private buildMirror() {
-		const gold = new THREE.MeshStandardMaterial({
-			color: 0xb98a3e,
-			metalness: 1,
-			roughness: 0.32,
-		})
 		const mirror = new THREE.Group()
 		const outline = traceLancet(
 			new THREE.Shape(),
@@ -257,20 +308,7 @@ export class MirrorRoom implements MemoryWorld {
 			}),
 		)
 		glass.position.z = 0.04
-		mirror.add(glass)
-		for (const [thickness, depth] of [
-			[0.1, 0.2],
-			[0.24, 0.1],
-		] as const) {
-			const frame = createArchFrame(
-				MIRROR_WIDTH,
-				MIRROR_HEIGHT,
-				thickness,
-				depth,
-			)
-			mirror.add(new THREE.Mesh(frame, gold))
-		}
-		mirror.add(createOrnaments(gold))
+		mirror.add(glass, createMirrorFrame(MIRROR_WIDTH, MIRROR_HEIGHT))
 		mirror.position.set(0, MIRROR_BASE, MIRROR_Z)
 		this.scene.add(mirror)
 	}
@@ -329,7 +367,7 @@ export class MirrorRoom implements MemoryWorld {
 			for (let i = 0; i < 13; i++) {
 				spots.push({
 					position: new THREE.Vector3(
-						side * (1.55 + random() * 1.2),
+						side * (1.95 + random() * 0.95),
 						0,
 						MIRROR_Z + 0.35 + random() * 1.3,
 					),
@@ -342,43 +380,81 @@ export class MirrorRoom implements MemoryWorld {
 	}
 }
 
+/** Pedestal torneado para la esfera de las habilidades. */
+function createPedestal(height: number) {
+	return turnSmooth(
+		[
+			[0, 0],
+			[0.34, 0],
+			[0.34, 0.09],
+			[0.25, 0.15],
+			[0.27, 0.2],
+			[0.15, 0.3],
+			[0.13, height * 0.6],
+			[0.17, height - 0.18],
+			[0.27, height - 0.1],
+			[0.28, height - 0.03],
+			[0.26, height],
+			[0, height],
+		],
+		28,
+	)
+}
+
+/** Haz de cinco columnitas, con basa y capitel compartidos. */
+function createClusteredColumn() {
+	const parts: THREE.BufferGeometry[] = []
+	for (let i = 0; i < 5; i++) {
+		const angle = (i / 4) * Math.PI
+		const shaft = new THREE.CylinderGeometry(0.085, 0.085, 5.2, 12)
+		shaft.translate(Math.cos(angle) * 0.19, 2.7, Math.sin(angle) * 0.19)
+		parts.push(shaft)
+	}
+	const base = turnSmooth(
+		[
+			[0.42, 0],
+			[0.42, 0.24],
+			[0.33, 0.34],
+			[0.36, 0.42],
+			[0.24, 0.52],
+		],
+		24,
+	)
+	const capital = turnSmooth(
+		[
+			[0.24, 5.1],
+			[0.31, 5.18],
+			[0.27, 5.26],
+			[0.34, 5.5],
+			[0.42, 5.6],
+			[0.42, 5.72],
+			[0, 5.72],
+		],
+		24,
+	)
+	const core = new THREE.CylinderGeometry(0.17, 0.17, 5.2, 12)
+	parts.push(base, capital, core.translate(0, 2.7, 0))
+	return mergeGeometries(parts)
+}
+
+/** Nervadura que sube desde una columna y cae en otro apoyo. */
+function createRib(fromX: number, toX: number, toZ: number) {
+	const points = Array.from({ length: 13 }, (_, i) => {
+		const along = i / 12
+		const closeness = 1 - Math.abs(along * 2 - 1)
+		return new THREE.Vector3(
+			THREE.MathUtils.lerp(fromX, toX, along),
+			5.6 + Math.pow(closeness, 0.6) * 2.4,
+			THREE.MathUtils.lerp(-3.2, toZ, along),
+		)
+	})
+	return createTube(points, 0.13, 40)
+}
+
 function loadPortrait() {
 	const portrait = new THREE.TextureLoader().load(PHOTO_URL)
 	portrait.colorSpace = THREE.SRGBColorSpace
 	return portrait
-}
-
-/** Hojas y volutas doradas alrededor del marco. */
-function createOrnaments(gold: THREE.Material) {
-	const ornaments = new THREE.Group()
-	const outline = traceLancet(
-		new THREE.Path(),
-		MIRROR_WIDTH + 0.42,
-		MIRROR_HEIGHT + 0.3,
-	)
-	const leaf = new THREE.SphereGeometry(1, 12, 8)
-	const points = outline.getSpacedPoints(58)
-	points.forEach((point, i) => {
-		if (point.y < 0.05) return
-		const next = points[(i + 1) % points.length]!
-		const angle = Math.atan2(next.y - point.y, next.x - point.x)
-		const mesh = new THREE.Mesh(leaf, gold)
-		mesh.position.set(point.x, point.y, 0.13)
-		mesh.rotation.z = angle + (i % 2 ? 0.7 : -0.7)
-		mesh.scale.set(0.095, 0.036, 0.035)
-		ornaments.add(mesh)
-	})
-	for (const side of [-1, 1]) {
-		const foot = new THREE.Mesh(leaf, gold)
-		foot.scale.set(0.2, 0.3, 0.26)
-		foot.position.set(side * (MIRROR_WIDTH / 2 + 0.12), -0.3, 0.1)
-		ornaments.add(foot)
-	}
-	const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), gold)
-	crown.position.set(0, MIRROR_HEIGHT + 0.55, 0.12)
-	crown.scale.set(0.7, 1.5, 0.5)
-	ornaments.add(crown)
-	return ornaments
 }
 
 function mapUvToSize(

@@ -15,7 +15,7 @@ void main() {
 	vec3 light = bounce * fresnel * 1.5 +
 	             min(behind, 2.) * mix(vec3(.10), color * .5, thick) +
 	             color * thick * (.05 + .30 * glow);
-	float alpha = clamp(.07 + thick * .55 + dot(bounce, vec3(.2)) * fresnel,
-	                    0., 1.);
+	float alpha =
+	    clamp(.07 + thick * .55 + dot(bounce, vec3(.2)) * fresnel, 0., 1.);
 	gl_FragColor = vec4(light, alpha);
 }

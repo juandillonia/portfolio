@@ -42,8 +42,7 @@ void main() {
 		for (int i = 1; i <= 20; i++) {
 			float step = sqrt(float(i) / 20.);
 			float angle = float(i) * 2.4;
-			vec2 offset =
-			    vec2(cos(angle) / aspect, sin(angle)) * step * radius;
+			vec2 offset = vec2(cos(angle) / aspect, sin(angle)) * step * radius;
 			float there = texture2D(tShade, vUv + offset).g;
 			// Lo que está en foco no mancha lo borroso de atrás.
 			float w = there < depth - .3 ? blurAt(there) / radius : 1.;

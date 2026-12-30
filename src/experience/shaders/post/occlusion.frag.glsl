@@ -25,8 +25,8 @@ void main() {
 		return;
 	}
 	vec3 p = positionAt(vUv);
-	vec3 n = normalize(cross(slope(p, vec2(texel.x, 0.)),
-	                         slope(p, vec2(0., texel.y))));
+	vec3 n = normalize(
+	    cross(slope(p, vec2(texel.x, 0.)), slope(p, vec2(0., texel.y))));
 	float turn =
 	    fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584)))) * 6.283;
 	vec2 spread = vec2(texel.x / texel.y, 1.) * screenReach / -p.z;

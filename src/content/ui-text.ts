@@ -16,7 +16,7 @@ const es = {
 	withSound: 'Con sonido',
 
 	officeHint: 'Elegí un frasco para entrar en el recuerdo',
-	wandHint: 'Podés dibujar hechizos con la varita',
+	wandHint: 'Caminá con W y S, y dibujá hechizos con la varita',
 	memories: {
 		experience: 'Experiencia laboral',
 		projects: 'Proyectos',
@@ -33,8 +33,8 @@ const es = {
 	walkBack: 'Retroceder',
 	walkOn: 'Avanzar',
 	memoryHints: {
-		experience: 'Caminá por el salón y tocá un estandarte',
-		projects: 'Caminá por la biblioteca y tocá un libro',
+		experience: 'Caminá con W y S, y tocá un estandarte',
+		projects: 'Caminá con W y S, y tocá un libro',
 		hobbies: 'Llamá a un patronus con la varita y tocalo',
 		about: 'Tocá el espejo, la esfera o el libro',
 	},
@@ -81,7 +81,7 @@ const es = {
 	},
 	close: 'Cerrar',
 	credits:
-		'Homenaje de un fan, sin relación con los dueños de la saga. Modelos de animales de Polyfork, CC BY 4.0, modificados. Voz: Piper con VCTK, CC BY 4.0.',
+		'Homenaje de un fan, sin relación con los dueños de la saga. Modelos de animales de Polyfork, CC BY 4.0, modificados. Voces: Piper, con VCTK (CC BY 4.0) en inglés.',
 	noWebgl:
 		'Tu navegador no puede mostrar la experiencia 3D, así que acá está todo en un pergamino.',
 	contact: 'Contacto',
@@ -104,7 +104,7 @@ const en: UiText = {
 	withSound: 'With sound',
 
 	officeHint: 'Choose a vial to step into the memory',
-	wandHint: 'You can draw spells with your wand',
+	wandHint: 'Walk with W and S, and draw spells with your wand',
 	memories: {
 		experience: 'Work experience',
 		projects: 'Projects',
@@ -121,8 +121,8 @@ const en: UiText = {
 	walkBack: 'Step back',
 	walkOn: 'Step forward',
 	memoryHints: {
-		experience: 'Walk down the hall and touch a banner',
-		projects: 'Walk through the library and touch a book',
+		experience: 'Walk with W and S, and touch a banner',
+		projects: 'Walk with W and S, and touch a book',
 		hobbies: 'Call a Patronus with your wand and touch it',
 		about: 'Touch the mirror, the sphere or the book',
 	},
@@ -168,7 +168,7 @@ const en: UiText = {
 	},
 	close: 'Close',
 	credits:
-		'A fan tribute, not affiliated with the owners of the saga. Animal models by Polyfork, CC BY 4.0, modified. Voice: Piper with VCTK, CC BY 4.0.',
+		'A fan tribute, not affiliated with the owners of the saga. Animal models by Polyfork, CC BY 4.0, modified. Voices: Piper, with VCTK (CC BY 4.0) in English.',
 	noWebgl:
 		'Your browser cannot show the 3D experience, so here is everything on a parchment.',
 	contact: 'Contact',

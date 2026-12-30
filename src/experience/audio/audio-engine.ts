@@ -1,6 +1,7 @@
+import type { Language } from '../../content/types'
 import { SPELLS, type SpellId } from '../spells/spells'
 
-/** Voces de los hechizos: un archivo por hechizo en `public/voces`. */
+/** Voces de los hechizos, en `public/voces/<idioma>/<hechizo>.mp3`. */
 const VOICES = `${import.meta.env.BASE_URL}voces`
 
 /** Efectos disponibles. Se sintetizan: no usan archivos de audio. */
@@ -46,7 +47,8 @@ export class AudioEngine {
 	private reverb!: ConvolverNode
 	private noise!: AudioBuffer
 	private melodyTimer = 0
-	private voices = new Map<SpellId, AudioBuffer>()
+	private language: Language = 'es'
+	private voices = new Map<string, AudioBuffer>()
 
 	/** Los navegadores solo permiten sonido después de un clic. */
 	setMuted(muted: boolean) {
@@ -58,6 +60,12 @@ export class AudioEngine {
 		this.output.gain.setTargetAtTime(muted ? 0 : 0.8, now, 0.3)
 	}
 
+	/** Cambia el idioma en el que se pronuncian los hechizos. */
+	setLanguage(language: Language) {
+		this.language = language
+		if (this.context) void this.loadVoices()
+	}
+
 	play(name: SoundName) {
 		if (this.isMuted || !this.context) return
 		this.recipes[name]()
@@ -65,7 +73,7 @@ export class AudioEngine {
 
 	/** Pronuncia el hechizo, con el eco del castillo. */
 	speak(spell: SpellId) {
-		const voice = this.voices.get(spell)
+		const voice = this.voices.get(`${this.language}/${spell}`)
 		if (this.isMuted || !this.context || !voice) return
 		const source = this.context.createBufferSource()
 		source.buffer = voice
@@ -77,12 +85,15 @@ export class AudioEngine {
 	}
 
 	private async loadVoices() {
+		const isFirst = this.voices.size === 0
 		const download = async (id: SpellId) => {
-			const response = await fetch(`${VOICES}/${id}.mp3`)
+			const name = `${this.language}/${id}`
+			if (this.voices.has(name)) return
+			const response = await fetch(`${VOICES}/${name}.mp3`)
 			const data = await response.arrayBuffer()
-			this.voices.set(id, await this.context!.decodeAudioData(data))
+			this.voices.set(name, await this.context!.decodeAudioData(data))
 			// Lumos se lanza al entrar, antes de que su voz esté lista.
-			if (id === 'lumos') this.speak(id)
+			if (isFirst && id === 'lumos') this.speak(id)
 		}
 		// Si falta una voz, el hechizo funciona igual, en silencio.
 		const downloads = SPELLS.map(({ id }) => download(id))

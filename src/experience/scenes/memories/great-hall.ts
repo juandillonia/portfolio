@@ -1,12 +1,28 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { HALL_GRADE } from '../../core/grade'
-import { createFireLight, LightDimmer } from '../../core/lights'
+import {
+	createFireLight,
+	createSkyLight,
+	enableShadows,
+	LightDimmer,
+} from '../../core/lights'
 import { magic } from '../../core/magic'
 import type { MaterialForge } from '../../core/materials'
+import type { Quality } from '../../core/quality'
 import { createRandom } from '../../core/random'
+import { mergeStatic } from '../../core/static-scene'
 import { createMotes } from '../../objects/atmosphere'
+import { createCandelabra, IRON } from '../../objects/candelabra'
 import { Candles, type CandleSpot } from '../../objects/candles'
-import { createArchFrame, createTube, createWindow } from '../../objects/gothic'
+import { createBeam, createBoard } from '../../objects/carpentry'
+import {
+	createArchFrame,
+	createTracery,
+	createTube,
+	createWindow,
+} from '../../objects/gothic'
+import { turnSmooth } from '../../objects/lathe'
 import noise from '../../shaders/lib/noise.glsl?raw'
 import skyFrag from '../../shaders/memories/enchanted-sky.frag.glsl?raw'
 import skyVert from '../../shaders/memories/enchanted-sky.vert.glsl?raw'
@@ -43,6 +59,7 @@ export class GreatHall implements MemoryWorld {
 	constructor(
 		private forge: MaterialForge,
 		environment: THREE.Texture,
+		quality: Quality,
 		experiences: Experience[],
 	) {
 		this.stops = experiences.length
@@ -55,6 +72,7 @@ export class GreatHall implements MemoryWorld {
 		this.buildShell()
 		this.buildTables()
 		this.candles = this.buildFloatingCandles()
+		enableShadows(this.scene)
 		this.banners = experiences.map((job, index) => {
 			const banner = new Banner(job.company, index)
 			const side = index % 2 ? 1 : -1
@@ -70,7 +88,7 @@ export class GreatHall implements MemoryWorld {
 		this.hotspots = this.banners.map(({ object }) =>
 			object.position.clone().setY(BANNER_HEIGHT + 0.6),
 		)
-		this.addLights()
+		this.addLights(quality)
 		this.dimmer = new LightDimmer(this.scene)
 	}
 
@@ -114,15 +132,16 @@ export class GreatHall implements MemoryWorld {
 	}
 
 	private buildShell() {
+		const shell = new THREE.Group()
 		const floor = new THREE.Mesh(
 			new THREE.PlaneGeometry(HALL_WIDTH, this.length),
-			this.forge.create('flag', 5, this.length / 2.6),
+			this.forge.create('flag', 4, this.length / 3.2),
 		)
 		floor.rotation.x = -Math.PI / 2
 		floor.position.z = this.centerZ
-		this.scene.add(floor)
+		shell.add(floor)
 
-		const wallMaterial = this.forge.create('stone', this.length / 4, 3)
+		const wallMaterial = this.forge.create('stone', this.length / 4.4, 2.2)
 		for (const side of [-1, 1]) {
 			const wall = new THREE.Mesh(
 				new THREE.PlaneGeometry(this.length, WALL_HEIGHT),
@@ -134,25 +153,49 @@ export class GreatHall implements MemoryWorld {
 				WALL_HEIGHT / 2,
 				this.centerZ,
 			)
-			this.scene.add(wall)
+			shell.add(wall)
 		}
-
-		const end = new THREE.Mesh(
-			new THREE.PlaneGeometry(HALL_WIDTH, ROOF_PEAK + 2),
-			this.forge.create('stone', 4, 5),
-		)
-		end.position.set(0, (ROOF_PEAK + 2) / 2, 10 - this.length)
-		const endWindow = createWindow(5, 9, [0.6, 6.2])
-		endWindow.position.set(0, 2.2, 10.05 - this.length)
-		const endFrame = new THREE.Mesh(
-			createArchFrame(5, 9, 0.35, 0.3),
-			this.forge.create('carved', 0.5, 0.5),
-		)
-		endFrame.position.copy(endWindow.position)
-		this.scene.add(end, endWindow, endFrame)
-
+		this.scene.add(mergeStatic(shell))
+		this.buildEnd()
 		this.buildSky()
 		this.buildBays()
+		this.buildRoof()
+	}
+
+	/** Fondo del salón: el gran ventanal y la mesa alta. */
+	private buildEnd() {
+		const z = 10 - this.length
+		const carved = this.forge.create('carved', 0.5, 0.5)
+		const wood = this.forge.create('wood')
+		const end = new THREE.Mesh(
+			new THREE.PlaneGeometry(HALL_WIDTH, ROOF_PEAK + 2),
+			this.forge.create('stone', 3, 3.4),
+		)
+		end.position.set(0, (ROOF_PEAK + 2) / 2, z)
+		const window = createWindow(5, 9, [0.6, 6.2])
+		window.position.set(0, 2.2, z + 0.05)
+		const frame = new THREE.Mesh(createArchFrame(5, 9, 0.35, 0.3), carved)
+		frame.position.copy(window.position)
+		const tracery = new THREE.Mesh(createTracery(5, 9, 0.09), carved)
+		tracery.position.copy(window.position).setZ(z + 0.16)
+
+		const dais = new THREE.Mesh(
+			new THREE.BoxGeometry(HALL_WIDTH, 0.4, 4.4),
+			this.forge.create('flag', 4, 1.4),
+		)
+		dais.position.set(0, 0.2, z + 2.2)
+		const table = new THREE.Mesh(createBoard(0.95, 8.4, 0.1), wood)
+		table.position.set(0, 1.22, z + 2.4)
+		table.rotation.set(Math.PI / 2, 0, Math.PI / 2)
+		const front = new THREE.Mesh(createBoard(8.2, 0.8, 0.08), wood)
+		front.position.set(0, 0.8, z + 2.7)
+		const lights = [-1, 1].map((side) => {
+			const candelabra = createCandelabra(2.1, 6, side + 4)
+			candelabra.position.set(side * 4.9, 0.4, z + 2.9)
+			return candelabra
+		})
+		this.scene.add(end, window, frame, tracery, dais, table, front)
+		this.scene.add(...lights, createFireLight(0, 3.4, z + 3.8, 45, 13))
 	}
 
 	private buildSky() {
@@ -170,64 +213,132 @@ export class GreatHall implements MemoryWorld {
 		this.scene.add(sky)
 	}
 
-	/** Ventanales, columnas y arcos que se repiten a lo largo del salón. */
+	/** Ventanales, columnas y antorchas que se repiten a lo largo. */
 	private buildBays() {
 		const carved = this.forge.create('carved', 1, 6)
 		const frame = createArchFrame(1.9, 5.2, 0.2, 0.2)
-		const column = new THREE.CylinderGeometry(0.2, 0.26, WALL_HEIGHT, 12)
-		const rib = createTube(createRoofArch(), 0.17, 48)
+		const tracery = createTracery(1.9, 5.2)
+		const column = createColumn()
+		const bays = new THREE.Group()
+		const torches: CandleSpot[] = []
 
-		const bays = Math.floor(this.length / BAY_LENGTH)
-		for (let bay = 0; bay <= bays; bay++) {
+		const bayCount = Math.floor(this.length / BAY_LENGTH)
+		for (let bay = 0; bay <= bayCount; bay++) {
 			const z = 10 - bay * BAY_LENGTH
-			const arch = new THREE.Mesh(rib, carved)
-			arch.position.z = z
-			this.scene.add(arch)
-
 			for (const side of [-1, 1]) {
 				const wallX = side * (HALL_WIDTH / 2 - 0.03)
 				const pillar = new THREE.Mesh(column, carved)
-				pillar.position.set(wallX, WALL_HEIGHT / 2, z)
+				pillar.position.set(wallX, 0, z)
+				bays.add(pillar)
 
-				const pane = createWindow(1.9, 5.2, [side * -0.5, 3.9])
-				const border = new THREE.Mesh(frame, carved)
-				const windowGroup = new THREE.Group()
-				windowGroup.add(pane, border)
-				windowGroup.position.set(wallX, 2.5, z - BAY_LENGTH / 2)
-				windowGroup.rotation.y = -side * (Math.PI / 2)
-				this.scene.add(pillar, windowGroup)
+				const middle = z - BAY_LENGTH / 2
+				const pane = createWindow(1.9, 5.2, [99, 99])
+				pane.position.set(wallX, 2.5, middle)
+				pane.rotation.y = -side * (Math.PI / 2)
+				this.scene.add(pane)
+				for (const [geometry, out] of [
+					[frame, 0],
+					[tracery, 0.07],
+				] as const) {
+					const stone = new THREE.Mesh(geometry, carved)
+					stone.position.set(wallX - side * out, 2.5, middle)
+					stone.rotation.copy(pane.rotation)
+					bays.add(stone)
+				}
+				const torch = new THREE.Mesh(createSconce(side), IRON)
+				torch.position.set(wallX - side * 0.28, 2.6, z)
+				bays.add(torch)
+				torches.push({
+					position: new THREE.Vector3(wallX - side * 0.62, 2.62, z),
+					height: 0.03,
+					seed: ((bay * 2 + side) * 0.23 + 1) % 1,
+				})
 			}
 		}
+		this.scene.add(
+			mergeStatic(bays),
+			new Candles(torches, { flameSize: 0.62 }).group,
+		)
+	}
+
+	/** Armadura de roble abierta: entre las vigas se ve el cielo. */
+	private buildRoof() {
+		const wood = this.forge.create('wood')
+		const roof = new THREE.Group()
+		const truss = createTruss()
+		const bayCount = Math.floor(this.length / BAY_LENGTH)
+		for (let bay = 0; bay <= bayCount; bay++) {
+			const mesh = new THREE.Mesh(truss, wood)
+			mesh.position.z = 10 - bay * BAY_LENGTH
+			roof.add(mesh)
+		}
+		// Correas: las vigas largas que unen una armadura con otra.
+		for (const side of [-1, 1]) {
+			for (const height of [0.02, 0.36, 0.7]) {
+				const x = side * (HALL_WIDTH / 2) * (1 - height)
+				const y = WALL_HEIGHT + height * (ROOF_PEAK - WALL_HEIGHT)
+				const purlin = createBeam(
+					[x, y, 10],
+					[x, y, 10 - this.length],
+					0.16,
+				)
+				roof.add(new THREE.Mesh(purlin, wood))
+			}
+		}
+		this.scene.add(mergeStatic(roof))
 	}
 
 	private buildTables() {
-		const wood = this.forge.create('wood', 1, this.length / 3)
+		const wood = this.forge.create('wood')
+		const furniture = new THREE.Group()
 		const spots: CandleSpot[] = []
+		const places: THREE.Vector3[] = []
 		const random = createRandom(31)
+		const long = this.length - 9
+		const start = 6.5
+		const addWood = (
+			geometry: THREE.BufferGeometry,
+			x: number,
+			y: number,
+			z: number,
+		) => {
+			const mesh = new THREE.Mesh(geometry, wood)
+			mesh.position.set(x, y, z)
+			furniture.add(mesh)
+		}
+		const middle = start - long / 2
 		for (const x of [-4.7, -2.75, 2.75, 4.7]) {
-			const table = new THREE.Mesh(
-				new THREE.BoxGeometry(0.95, 0.09, this.length - 8),
-				wood,
-			)
-			table.position.set(x, 0.82, this.centerZ)
-			this.scene.add(table)
+			const top = createBoard(0.95, long, 0.09).rotateX(Math.PI / 2)
+			addWood(top, x, 0.82, middle)
 			for (const offset of [-0.75, 0.75]) {
-				const bench = new THREE.Mesh(
-					new THREE.BoxGeometry(0.3, 0.06, this.length - 8),
-					wood,
-				)
-				bench.position.set(x + offset, 0.46, this.centerZ)
-				this.scene.add(bench)
+				const bench = createBoard(0.3, long, 0.06)
+				bench.rotateX(Math.PI / 2)
+				addWood(bench, x + offset, 0.46, middle)
 			}
-			for (let z = 6; z > 14 - this.length; z -= 1.7) {
+			for (let z = start - 0.5; z > start - long; z -= 2.6) {
+				addWood(createBoard(0.7, 0.78, 0.1), x, 0.39, z)
+				for (const offset of [-0.75, 0.75]) {
+					addWood(createBoard(0.24, 0.44, 0.07), x + offset, 0.22, z)
+				}
+			}
+			for (let z = start - 0.6; z > start - long + 1; z -= 1.7) {
 				spots.push({
-					position: new THREE.Vector3(x, 0.86, z + random() * 0.8),
+					position: new THREE.Vector3(x, 0.865, z + random() * 0.8),
 					height: 0.14 + random() * 0.16,
 					seed: random(),
 				})
 			}
+			for (let z = start - 0.3; z > start - long + 0.4; z -= 0.72) {
+				for (const side of [-1, 1]) {
+					places.push(new THREE.Vector3(x + side * 0.3, 0.866, z))
+				}
+			}
 		}
-		this.scene.add(new Candles(spots).group)
+		this.scene.add(
+			mergeStatic(furniture),
+			new Candles(spots).group,
+			...createTableware(places),
+		)
 	}
 
 	private buildFloatingCandles() {
@@ -259,8 +370,20 @@ export class GreatHall implements MemoryWorld {
 	}
 
 	/** Las luces acompañan a la cámara: así alcanza con pocas. */
-	private addLights() {
-		this.scene.add(new THREE.HemisphereLight(0x3d5688, 0x3a2010, 1.1))
+	private addLights(quality: Quality) {
+		// Las velas flotantes, como una sola luz que baja del techo.
+		const ceiling = createSkyLight({
+			from: [5, 16, this.centerZ + 5],
+			to: [0, 0, this.centerZ],
+			color: 0xffc58c,
+			intensity: 0.9,
+			area: this.length / 2 + 2,
+			shadowSize: quality.shadowSize,
+		})
+		this.scene.add(
+			ceiling,
+			new THREE.HemisphereLight(0x3d5688, 0x3a2010, 0.6),
+		)
 		this.travelingLights.add(
 			createFireLight(-3.6, 5.2, 3.5, 60, 17),
 			createFireLight(3.6, 5.2, 0.5, 60, 17),
@@ -271,15 +394,161 @@ export class GreatHall implements MemoryWorld {
 	}
 }
 
-/** Curva ojival que une las dos paredes por encima del salón. */
-function createRoofArch() {
+/** Columna adosada: base, fuste con molduras y ménsula para la viga. */
+function createColumn() {
+	return turnSmooth(
+		[
+			[0.4, 0],
+			[0.4, 0.22],
+			[0.3, 0.34],
+			[0.32, 0.42],
+			[0.22, 0.56],
+			[0.2, 2],
+			[0.19, 5.4],
+			[0.2, 6.3],
+			[0.28, 6.42],
+			[0.24, 6.5],
+			[0.3, 6.8],
+			[0.42, 7.05],
+			[0.42, 7.2],
+			[0, 7.2],
+		],
+		20,
+	)
+}
+
+/** Una armadura completa, de pared a pared. */
+function createTruss() {
 	const half = HALL_WIDTH / 2
-	const points: THREE.Vector3[] = []
-	for (let i = 0; i <= 20; i++) {
-		const x = (i / 10 - 1) * half
-		const closeness = 1 - Math.abs(x) / half
-		const rise = Math.pow(closeness, 0.62) * (ROOF_PEAK - WALL_HEIGHT)
-		points.push(new THREE.Vector3(x, WALL_HEIGHT - 0.4 + rise, 0))
+	const rise = ROOF_PEAK - WALL_HEIGHT
+	const slope = (x: number) => WALL_HEIGHT + rise * (1 - x / half)
+	const parts: THREE.BufferGeometry[] = []
+	for (const side of [-1, 1]) {
+		const hammer = 3.7
+		const at = (x: number, y: number) => [side * x, y, 0] as const
+		parts.push(
+			// La viga inclinada del techo y el pie sobre la pared.
+			createBeam(at(half, WALL_HEIGHT), at(0, ROOF_PEAK), 0.28, 0.24),
+			createBeam(at(half, 7.2), at(half, WALL_HEIGHT), 0.3, 0.26),
+			// La ménsula que avanza y el poste que carga arriba.
+			createBeam(at(half, 7.9), at(hammer - 0.3, 7.9), 0.28, 0.26),
+			createBeam(at(hammer, 7.6), at(hammer, slope(hammer)), 0.24, 0.24),
+			createBrace(side, half - 0.1, 6.2, hammer + 0.1, 7.8),
+			createBrace(side, hammer, 8.3, 0.25, 11.1),
+		)
+		// Remate tallado que cuelga del poste.
+		const pendant = turnSmooth(
+			[
+				[0, 0],
+				[0.07, 0.1],
+				[0.05, 0.18],
+				[0.15, 0.32],
+				[0.13, 0.44],
+				[0, 0.46],
+			],
+			12,
+		)
+		parts.push(pendant.translate(side * hammer, 7.18, 0))
 	}
-	return points
+	parts.push(
+		createBeam([-2.1, 11.2, 0], [2.1, 11.2, 0], 0.22, 0.22),
+		createBeam([0, 11.2, 0], [0, ROOF_PEAK, 0], 0.18, 0.18),
+	)
+	return mergeGeometries(parts)
+}
+
+/** Puntal curvo, de abajo contra la pared hacia arriba y al centro. */
+function createBrace(
+	side: number,
+	x: number,
+	y: number,
+	toX: number,
+	toY: number,
+) {
+	const points = Array.from({ length: 9 }, (_, i) => {
+		const angle = (i / 8) * (Math.PI / 2)
+		return new THREE.Vector3(
+			side * (toX + (x - toX) * Math.cos(angle)),
+			y + (toY - y) * Math.sin(angle),
+			0,
+		)
+	})
+	return createTube(points, 0.11, 20)
+}
+
+/** Brazo de hierro que sostiene el cuenco de una antorcha. */
+function createSconce(side: number) {
+	const arm = createTube(
+		[
+			new THREE.Vector3(side * 0.25, -0.35, 0),
+			new THREE.Vector3(side * 0.02, -0.42, 0),
+			new THREE.Vector3(-side * 0.28, -0.25, 0),
+			new THREE.Vector3(-side * 0.34, -0.1, 0),
+		],
+		0.022,
+	)
+	const bowl = turnSmooth(
+		[
+			[0, -0.12],
+			[0.08, -0.11],
+			[0.15, -0.02],
+			[0.17, 0.06],
+			[0.14, 0.05],
+			[0, 0],
+		],
+		18,
+	)
+	return mergeGeometries([arm, bowl.translate(-side * 0.34, 0, 0)])
+}
+
+/** Platos y copas de oro, un lugar al lado del otro. */
+function createTableware(places: THREE.Vector3[]) {
+	const gold = new THREE.MeshStandardMaterial({
+		color: 0xc9983f,
+		metalness: 1,
+		roughness: 0.3,
+	})
+	const plate = turnSmooth(
+		[
+			[0, 0.004],
+			[0.08, 0.004],
+			[0.1, 0.016],
+			[0.14, 0.022],
+			[0.14, 0.028],
+			[0, 0.012],
+		],
+		20,
+		2,
+	)
+	const goblet = turnSmooth(
+		[
+			[0, 0],
+			[0.042, 0.004],
+			[0.036, 0.014],
+			[0.01, 0.03],
+			[0.016, 0.055],
+			[0.01, 0.075],
+			[0.04, 0.1],
+			[0.048, 0.135],
+			[0.042, 0.175],
+			[0.036, 0.15],
+			[0, 0.11],
+		],
+		14,
+		2,
+	)
+	const slot = new THREE.Object3D()
+	return [plate, goblet].map((geometry, kind) => {
+		const pieces = new THREE.InstancedMesh(geometry, gold, places.length)
+		places.forEach((place, i) => {
+			const inward = place.x > 0 ? -1 : 1
+			slot.position.copy(place)
+			if (kind === 1) slot.position.z += 0.2 * inward
+			slot.rotation.y = i * 1.3
+			slot.updateMatrix()
+			pieces.setMatrixAt(i, slot.matrix)
+		})
+		pieces.frustumCulled = false
+		return pieces
+	})
 }

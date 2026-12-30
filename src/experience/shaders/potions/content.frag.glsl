@@ -9,14 +9,16 @@ uniform float level, glow, seed, time, bubbles;
 float threads(vec3 p) {
 	float a = time * .5 + p.y * 7. + seed;
 	p.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xz;
-	float n = fbm3(p * vec3(17., 9., 17.) + seed * 13. - vec3(0., time * .3, 0.));
+	float n =
+	    fbm3(p * vec3(17., 9., 17.) + seed * 13. - vec3(0., time * .3, 0.));
 	return pow(1. - abs(n * 2. - 1.02), 10.);
 }
 
 void main() {
 	vec3 fromCenter = vWorld - center;
 	float surface = level + dot(fromCenter.xz, slosh);
-	if (fromCenter.y > surface) discard;
+	if (fromCenter.y > surface)
+		discard;
 	vec3 view = normalize(cameraPosition - vWorld);
 	float below = surface - fromCenter.y;
 	vec3 silver = vec3(.80, .92, 1.);

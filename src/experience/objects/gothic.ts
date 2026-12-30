@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { magic } from '../core/magic'
 import noise from '../shaders/lib/noise.glsl?raw'
 import windowFrag from '../shaders/objects/window.frag.glsl?raw'
@@ -46,6 +47,37 @@ export function createArchFrame(
 		bevelSegments: 2,
 		curveSegments: 18,
 	})
+}
+
+/** Tracería: el parante, los dos arcos menores y el rosetón de piedra. */
+export function createTracery(width: number, height: number, bar = 0.05) {
+	const half = width / 2
+	const lower = height - width * 1.02
+	const parts: THREE.BufferGeometry[] = []
+	const mullion = new THREE.CylinderGeometry(bar, bar, lower, 8)
+	parts.push(mullion.translate(0, lower / 2, 0))
+	for (const side of [-1, 1]) {
+		const arch = traceLancet(new THREE.Path(), half, lower)
+		const points = arch
+			.getSpacedPoints(40)
+			.filter((point) => point.y > 0.02)
+			.map((p) => new THREE.Vector3(p.x + (side * half) / 2, p.y, 0))
+		parts.push(createTube(points, bar * 0.8, 40))
+	}
+	const radius = width * 0.2
+	const rose = new THREE.TorusGeometry(radius, bar * 0.8, 6, 28)
+	parts.push(rose.translate(0, lower + radius * 0.9, 0))
+	for (let i = 0; i < 4; i++) {
+		const angle = (i / 4) * Math.PI * 2 + Math.PI / 4
+		const lobe = new THREE.TorusGeometry(radius * 0.42, bar * 0.5, 5, 16)
+		lobe.translate(
+			Math.cos(angle) * radius * 0.5,
+			lower + radius * 0.9 + Math.sin(angle) * radius * 0.5,
+			0,
+		)
+		parts.push(lobe)
+	}
+	return mergeGeometries(parts)
 }
 
 /** Ventanal con vista al cielo nocturno. `moon` va en metros locales. */

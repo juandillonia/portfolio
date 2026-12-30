@@ -11,6 +11,7 @@ import colorFrag from '../shaders/materials/bake-color.frag.glsl?raw'
 import flag from '../shaders/materials/flag.glsl?raw'
 import normalFrag from '../shaders/materials/bake-normal.frag.glsl?raw'
 import roughFrag from '../shaders/materials/bake-rough.frag.glsl?raw'
+import rock from '../shaders/materials/rock.glsl?raw'
 import stone from '../shaders/materials/stone.glsl?raw'
 import wood from '../shaders/materials/wood.glsl?raw'
 
@@ -19,12 +20,13 @@ import wood from '../shaders/materials/wood.glsl?raw'
  * `bump` exagera el relieve; `rough` es la rugosidad en lo hondo y lo alto.
  */
 const RECIPES = {
-	stone: { surface: stone, bump: 9, rough: [0.98, 0.62] },
-	flag: { surface: flag, bump: 6, rough: [0.95, 0.34] },
+	stone: { surface: stone, bump: 10, rough: [1, 0.72] },
+	rock: { surface: rock, bump: 8, rough: [1, 0.7] },
+	flag: { surface: flag, bump: 7, rough: [0.95, 0.36] },
 	wood: { surface: wood, bump: 4, rough: [0.85, 0.42] },
 	carved: { surface: carved, bump: 5, rough: [0.9, 0.5] },
 	bark: { surface: bark, bump: 12, rough: [1, 0.8] },
-	earth: { surface: earth, bump: 7, rough: [1, 0.7] },
+	earth: { surface: earth, bump: 5, rough: [0.72, 0.9] },
 	fabric: { surface: fabric, bump: 3, rough: [1, 0.85] },
 } as const
 
