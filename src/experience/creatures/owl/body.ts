@@ -12,21 +12,22 @@ const TORSO: Outline = [
 	[0.13, 0.128, -0.01],
 	[0.2, 0.148, 0.008],
 	[0.27, 0.149, 0.014],
-	[0.33, 0.136, 0.01],
-	[0.38, 0.114, 0.002],
-	[0.42, 0.09, 0],
-	[0.46, 0.04, 0],
+	[0.33, 0.141, 0.011],
+	[0.38, 0.127, 0.008],
+	[0.42, 0.111, 0.008],
+	[0.455, 0.088, 0.008],
+	[0.485, 0.04, 0.008],
 ]
 
 /** Cabeza grande y redonda, medida desde el cuello. */
 const HEAD: Outline = [
-	[-0.05, 0.05, 0],
-	[-0.02, 0.084, 0.003],
-	[0.02, 0.112, 0.008],
-	[0.065, 0.127, 0.008],
-	[0.105, 0.121, 0.004],
-	[0.14, 0.1, 0],
-	[0.168, 0.066, -0.004],
+	[-0.05, 0.088, 0],
+	[-0.02, 0.102, 0.003],
+	[0.02, 0.113, 0.008],
+	[0.065, 0.119, 0.008],
+	[0.105, 0.114, 0.004],
+	[0.14, 0.096, 0],
+	[0.168, 0.064, -0.004],
 	[0.183, 0.03, -0.006],
 	[0.188, 0.004, -0.006],
 ]
@@ -45,15 +46,15 @@ interface Coat {
 const TORSO_COAT: Coat = {
 	rows: 40,
 	from: 0.075,
-	to: 0.435,
+	to: 0.465,
 	gap: 0.0135,
 	length: 0.046,
 	width: 0.026,
 }
 const HEAD_COAT: Coat = {
 	rows: 34,
-	from: -0.03,
-	to: 0.186,
+	from: -0.045,
+	to: 0.1875,
 	gap: 0.0095,
 	length: 0.026,
 	width: 0.0145,
@@ -148,17 +149,18 @@ export function createTorso() {
 	const torso = new THREE.Group()
 	const random = createRandom(5)
 	const plain: Feather[] = []
-	const barred: Feather[] = []
+	const marked: Feather[] = []
 	cover(torsoPoint, TORSO_COAT, random, (feather, angle) => {
 		// El pecho es casi todo blanco; el lomo, moteado.
 		const back = (1 - Math.cos(angle)) / 2
-		const isBarred = random() < 0.025 + back * 0.2
-		;(isBarred ? barred : plain).push(feather)
+		const isMarked = random() < 0.1 + back * 0.4
+		;(isMarked ? marked : plain).push(feather)
 	})
 	torso.add(
-		createSkin(torsoPoint, 0.05, 0.455),
+		createSkin(torsoPoint, 0.05, 0.48),
 		createPlumage(plain, 'plain'),
-		createPlumage(barred, 'barred'),
+		createPlumage(marked, 'marked'),
+		createFlanks(),
 		createTail(),
 	)
 	return torso
@@ -170,17 +172,22 @@ export function createHeadPlumage(
 	const head = new THREE.Group()
 	const random = createRandom(9)
 	const plain: Feather[] = []
-	const barred: Feather[] = []
+	const marked: Feather[] = []
 	cover(headPoint, HEAD_COAT, random, (feather, angle, height) => {
 		if (!aim(feather, angle, height)) return
+		// Las del cuello son largas y caen sobre los hombros.
+		const collar = 1 - THREE.MathUtils.smoothstep(height, -0.045, 0.02)
+		feather.length *= 1 + collar * 0.9
+		feather.width *= 1 + collar * 0.5
+		feather.direction.addScaledVector(feather.normal, -0.1 * collar)
 		const isCrown = height > 0.12 || Math.abs(angle) > 1.7
-		const isBarred = isCrown && random() < 0.07
-		;(isBarred ? barred : plain).push(feather)
+		const isMarked = isCrown && random() < 0.16
+		;(isMarked ? marked : plain).push(feather)
 	})
 	head.add(
-		createSkin(headPoint, -0.05, 0.186),
+		createSkin(headPoint, -0.05, 0.188),
 		createPlumage(plain, 'plain'),
-		createPlumage(barred, 'barred'),
+		createPlumage(marked, 'marked'),
 	)
 	return head
 }
@@ -222,6 +229,28 @@ function cover(
 			)
 		}
 	}
+}
+
+/** Plumas largas del pecho que tapan el borde del ala cerrada. */
+function createFlanks() {
+	const random = createRandom(14)
+	const feathers = Array.from({ length: 230 }, (_, i): Feather => {
+		const side = i % 2 ? 1 : -1
+		const height = 0.2 + (i / 229) * 0.225
+		const angle = side * (0.78 + random() * 0.36)
+		const { base, down, normal } = skinAt(torsoPoint, angle, height)
+		const lift = 0.008 + (Math.abs(angle) - 0.78) * 0.045
+		return {
+			base: base.addScaledVector(normal, lift),
+			direction: down
+				.addScaledVector(normal, 0.04 + random() * 0.06)
+				.add(new THREE.Vector3(0, 0, -0.1 - random() * 0.15)),
+			normal,
+			length: 0.05 + random() * 0.016,
+			width: 0.028,
+		}
+	})
+	return createPlumage(feathers, 'plain', 19)
 }
 
 /** Timoneras: el abanico corto de la cola. */

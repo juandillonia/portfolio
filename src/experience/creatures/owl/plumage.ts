@@ -13,8 +13,18 @@ export interface Feather {
 	width: number
 }
 
-/** `plain` es blanca lisa; `barred` lleva las motas oscuras del nival. */
-export type Pattern = 'plain' | 'barred'
+/**
+ * `plain` es blanca lisa; `marked` tiene una sola mota cerca de la punta, y
+ * `barred`, las barras de las alas y la cola.
+ */
+export type Pattern = 'plain' | 'marked' | 'barred'
+
+/** Dónde va cada barra a lo largo de la pluma. */
+const BARS: Record<Pattern, readonly number[]> = {
+	plain: [],
+	marked: [0.86],
+	barred: [0.36, 0.6, 0.84],
+}
 
 const materials = new Map<Pattern, THREE.MeshStandardMaterial>()
 const slot = new THREE.Matrix4()
@@ -109,9 +119,9 @@ function drawFeather(pattern: Pattern) {
 		for (let y = 4; y < height - 3; y += 1.1) {
 			const reach = halfWidth(y / height) * (0.8 + random() * 0.2)
 			const tone = 205 + random() * 45
-			const isMark = pattern === 'barred' && isInBar(y / height)
+			const isMark = isInBar(pattern, y / height, random())
 			pen.strokeStyle = isMark
-				? `rgb(${58 + random() * 30}, ${48 + random() * 24}, 42)`
+				? `rgb(${92 + random() * 40}, ${78 + random() * 34}, 66)`
 				: `rgb(${tone}, ${tone - 3}, ${tone - 10})`
 			pen.lineWidth = 1.7
 			pen.beginPath()
@@ -138,6 +148,8 @@ function drawFeather(pattern: Pattern) {
 	return texture
 }
 
-function isInBar(along: number) {
-	return [0.4, 0.63, 0.84].some((bar) => Math.abs(along - bar) < 0.032)
+/** El borde de la barra es irregular: cada barba llega distinto. */
+function isInBar(pattern: Pattern, along: number, chance: number) {
+	const half = 0.016 + chance * 0.018
+	return BARS[pattern].some((bar) => Math.abs(along - bar) < half)
 }

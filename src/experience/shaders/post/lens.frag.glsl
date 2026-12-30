@@ -33,6 +33,17 @@ vec3 filmAt(vec2 uv) {
 	return min(max(color, vec3(0.)), vec3(24.));
 }
 
+// Un giro distinto por píxel: sin él, cada brillo desenfocado se rompe en
+// una rueda de puntitos.
+float turnAt(vec2 pixel) {
+	return 6.283 * fract(52.98 * fract(dot(pixel, vec2(.0671, .00584))));
+}
+
+// Los brillos pesan menos en el promedio, para que no salpiquen.
+float calm(vec3 color) {
+	return 1. / (1. + max(color.r, max(color.g, color.b)));
+}
+
 vec3 developed(vec2 uv, float depth) {
 	vec3 color = filmAt(uv);
 	float light = dot(color, vec3(.3, .59, .11));
@@ -48,15 +59,19 @@ void main() {
 #ifdef DEPTH_OF_FIELD
 	float radius = blurAt(depth);
 	if (radius > .0006) {
-		float weight = 1.;
-		for (int i = 1; i <= 20; i++) {
-			float step = sqrt(float(i) / 20.);
-			float angle = float(i) * 2.4;
+		float weight = calm(color);
+		float turn = turnAt(gl_FragCoord.xy);
+		color *= weight;
+		for (int i = 1; i <= 24; i++) {
+			float step = sqrt((float(i) - .5) / 24.);
+			float angle = float(i) * 2.4 + turn;
 			vec2 offset = vec2(cos(angle) / aspect, sin(angle)) * step * radius;
 			float there = texture2D(tShade, vUv + offset).g;
 			// Lo que está en foco no mancha lo borroso de atrás.
 			float w = there < depth - .3 ? blurAt(there) / radius : 1.;
-			color += min(filmAt(vUv + offset), 6.) * w;
+			vec3 sampled = min(filmAt(vUv + offset), 6.);
+			w *= calm(sampled);
+			color += sampled * w;
 			weight += w;
 		}
 		color /= weight;

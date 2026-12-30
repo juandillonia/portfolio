@@ -61,12 +61,25 @@ export function createLegs() {
 			})
 		}
 	}
+	// Por dentro son lisas: así no se ve el vacío entre las plumas.
+	const cores = [-1, 1].map((side) =>
+		new THREE.CylinderGeometry(0.034, 0.018, 0.1, 14).translate(
+			side * LEG_X,
+			0.066,
+			0.008,
+		),
+	)
+	const skin = new THREE.MeshStandardMaterial({
+		color: 0xb9b4aa,
+		roughness: 1,
+	})
 	const horn = new THREE.MeshStandardMaterial({
 		color: 0x15110f,
 		roughness: 0.35,
 	})
 	legs.add(
 		new THREE.Mesh(mergeGeometries(claws), horn),
+		new THREE.Mesh(mergeGeometries(cores), skin),
 		createPlumage(down, 'plain', 8),
 	)
 	return legs

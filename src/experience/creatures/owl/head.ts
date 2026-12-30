@@ -7,7 +7,7 @@ import { createRandom } from '../../core/random'
 const EYE_ANGLE = 0.37
 const EYE_HEIGHT = 0.082
 const EYE_RADIUS = 0.0195
-const BEAK = new THREE.Vector3(0, 0.052, 0.122)
+const BEAK = new THREE.Vector3(0, 0.052, 0.116)
 
 /** Cabeza con disco facial, ojos dorados y pico oculto entre cerdas. */
 export function createHead() {
@@ -32,12 +32,12 @@ export function createHead() {
 			return true
 		}),
 		createBristles(),
-		createBrows(eyes),
+		createBrows(),
 		createBeak(),
 	)
 	for (const { center, normal } of eyes) {
 		const eye = createEye()
-		eye.position.copy(center).addScaledVector(normal, -0.0095)
+		eye.position.copy(center).addScaledVector(normal, -0.0112)
 		eye.lookAt(
 			center
 				.clone()
@@ -50,32 +50,39 @@ export function createHead() {
 }
 
 /** Cejas: caen sobre el ojo y le dan la mirada severa de una rapaz. */
-function createBrows(
-	eyes: { side: number; center: THREE.Vector3; normal: THREE.Vector3 }[],
-) {
+function createBrows() {
 	const random = createRandom(52)
-	const brows = eyes.flatMap(({ side, center, normal }) =>
-		Array.from({ length: 46 }, (_, i): Feather => {
-			// De adentro (el pico) hacia afuera, en dos capas.
-			const along = (i % 23) / 22
-			const angle = THREE.MathUtils.lerp(2.75, 0.45, along)
-			const reach = 0.026 + (i < 23 ? 0 : 0.006)
-			const base = center.clone().addScaledVector(normal, 0.006)
-			base.x += side * Math.cos(angle) * reach
-			base.y += Math.sin(angle) * reach * 0.86
-			return {
-				base,
-				direction: new THREE.Vector3(
-					side * (0.35 + along * 0.7),
-					-0.55 + along * 0.35 + (random() - 0.5) * 0.2,
-					0.12,
-				),
-				normal: normal.clone().add(new THREE.Vector3(0, 0.5, 0)),
-				length: 0.019 + random() * 0.006,
-				width: 0.0095,
-			}
-		}),
-	)
+	const perEye = 66
+	const brows = Array.from({ length: perEye * 2 }, (_, i): Feather => {
+		const side = i % 2 ? 1 : -1
+		// De adentro (el pico) hacia afuera, en tres capas.
+		const spot = Math.floor(i / 2)
+		const along = (spot % 22) / 21
+		const layer = Math.floor(spot / 22)
+		const turn = THREE.MathUtils.lerp(2.7, 0.3, along)
+		const reach = EYE_RADIUS * (1 + layer * 0.3)
+		const { base, normal } = skinAt(
+			headPoint,
+			side * (EYE_ANGLE + (Math.cos(turn) * reach) / 0.119),
+			EYE_HEIGHT + Math.sin(turn) * reach * 0.95,
+		)
+		// Siguen la piel: ninguna sale disparada de la silueta.
+		const direction = new THREE.Vector3(
+			side * (0.15 + along * 0.75),
+			-0.75 + along * 0.3 + (random() - 0.5) * 0.2,
+			0,
+		)
+			.projectOnPlane(normal)
+			.normalize()
+			.addScaledVector(normal, 0.12)
+		return {
+			base: base.addScaledVector(normal, 0.0065 - layer * 0.0015),
+			direction,
+			normal,
+			length: 0.013 + layer * 0.003 + random() * 0.003,
+			width: 0.0085,
+		}
+	})
 	return createPlumage(brows, 'plain', 14)
 }
 
@@ -107,9 +114,9 @@ function createEye() {
 			0,
 			Math.PI * 0.27,
 		),
-		new THREE.MeshStandardMaterial({ color: 0x6f6a62, roughness: 0.95 }),
+		new THREE.MeshStandardMaterial({ color: 0xa09a8e, roughness: 0.95 }),
 	)
-	brow.rotation.x = 0.3
+	brow.rotation.x = 0.4
 	eye.add(ball, lid, brow)
 	return eye
 }
@@ -146,39 +153,49 @@ function drawIris() {
 	return texture
 }
 
-/** Pico corto y ganchudo, negro. */
+/** Pico corto: redondo arriba y ganchudo en la punta. */
 function createBeak() {
-	const beak = new THREE.ConeGeometry(0.0085, 0.034, 16, 10)
-	beak.rotateX(Math.PI)
+	const beak = new THREE.SphereGeometry(1, 20, 20)
 	const position = beak.attributes.position!
 	for (let i = 0; i < position.count; i++) {
-		const down = 0.5 - position.getY(i) / 0.034
-		position.setZ(i, position.getZ(i) * 1.25 + 0.009 * (1 - down * down))
+		// 0 arriba, 1 en la punta.
+		const down = (1 - position.getY(i)) / 2
+		const slim = 1 - 0.72 * down * down
+		position.setXYZ(
+			i,
+			position.getX(i) * 0.0085 * slim,
+			(0.5 - down) * 0.034,
+			position.getZ(i) * 0.012 * slim + 0.007 * Math.sin(down * 2.6),
+		)
 	}
 	beak.computeVertexNormals()
 	const mesh = new THREE.Mesh(
 		beak,
-		new THREE.MeshStandardMaterial({ color: 0x14110f, roughness: 0.34 }),
+		new THREE.MeshStandardMaterial({ color: 0x1d1a18, roughness: 0.3 }),
 	)
-	mesh.position.copy(BEAK).add(new THREE.Vector3(0, -0.012, 0.004))
+	mesh.position.copy(BEAK).add(new THREE.Vector3(0, -0.01, 0.002))
 	return mesh
 }
 
 /** Cerdas finas que nacen junto al pico y lo tapan a medias. */
 function createBristles() {
 	const random = createRandom(77)
-	const bristles = Array.from({ length: 54 }, (_, i): Feather => {
+	const bristles = Array.from({ length: 72 }, (_, i): Feather => {
 		const side = i % 2 ? 1 : -1
-		const out = 0.25 + random() * 0.9
+		const out = 0.3 + random() * 0.8
 		return {
 			base: new THREE.Vector3(
-				side * (0.005 + random() * 0.007),
-				BEAK.y + 0.02 - random() * 0.022,
-				BEAK.z - 0.002 + random() * 0.005,
+				side * (0.003 + random() * 0.009),
+				BEAK.y + 0.018 - random() * 0.02,
+				BEAK.z + 0.001 + random() * 0.004,
 			),
-			direction: new THREE.Vector3(side * out, -0.75 + random(), 0.32),
+			direction: new THREE.Vector3(
+				side * out,
+				-0.9 + random() * 0.5,
+				0.12,
+			),
 			normal: new THREE.Vector3(side * 0.3, 0.1, 1).normalize(),
-			length: 0.018 + random() * 0.017,
+			length: 0.015 + random() * 0.012,
 			width: 0.007,
 		}
 	})
