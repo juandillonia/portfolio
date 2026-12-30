@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import * as THREE from 'three'
 import type { MemoryId, Portfolio } from '../content/types'
+import './core/safe-light'
 import { AudioEngine } from './audio/audio-engine'
 import { CameraRig, type Shot } from './core/camera-rig'
 import { createEnvironment } from './core/environment'
@@ -139,8 +140,6 @@ export class Experience {
 	/** Prepara el despacho. Al terminar ya se puede encender la varita. */
 	async load() {
 		this.resize()
-		// Sin un modelo se puede seguir: la visita no debe trabarse.
-		await this.office.loadOwl().catch(console.warn)
 		this.office.reflectRoom(this.quality.reflectionSize)
 		await this.renderer.compileAsync(this.office.scene, this.rig.camera)
 		this.renderer.setAnimationLoop((now) => this.frame(now))

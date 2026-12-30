@@ -17,7 +17,7 @@ void main() {
 	    atan(p.y, p.x) + 1.4 * exp(-r * 2.2) * sin(time * .13) + time * .035;
 	vec2 q = vec2(cos(a), sin(a)) * r;
 	float n = fbm(q * 3.2 + fbm(q * 2.6 + time * .06) * 1.7);
-	float strand = pow(1. - abs(n * 2. - 1.02), 9.);
+	float strand = pow(max(1. - abs(n * 2. - 1.02), 0.), 9.);
 	vec3 color = mix(vec3(.006, .012, .024), vec3(.10, .16, .23), n * n);
 	color += vec3(.6, .76, .95) * strand * (.32 - .16 * reveal);
 	color += vec3(.35, .5, .8) * exp(-r * 3.2) * .20;

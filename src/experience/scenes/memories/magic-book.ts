@@ -94,9 +94,9 @@ export class MagicBook {
 	/** Pone la luz de las páginas delante de este libro, si está abierto. */
 	shine(light: THREE.PointLight) {
 		if (this.openness < 0.02) return
-		light.position.set(0, 0, 0.6)
+		light.position.set(0, 0.25, 0.95)
 		this.object.localToWorld(light.position)
-		light.intensity = this.openness * 0.9
+		light.intensity = this.openness * 0.75
 	}
 
 	lookToward(ray: THREE.Ray) {

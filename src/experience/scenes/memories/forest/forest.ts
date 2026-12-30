@@ -35,6 +35,8 @@ const MOON = new THREE.Vector3(0.12, 0.3, -1)
 const HERD_SPACING = 2.3
 /** Hasta dónde pueden ir detrás de la varita, desde el medio. */
 const CLEARING_RADIUS = 4
+/** Los patronus no se meten en el lago. */
+const WATER_EDGE = -2.6
 /** A esta distancia de su lugar, un patronus se acerca a la varita. */
 const CURIOSITY = 2.4
 
@@ -151,6 +153,7 @@ export class Forest implements MemoryWorld {
 		const hit = ray.intersectPlane(this.ground, new THREE.Vector3())
 		if (!hit) return
 		this.wandPoint.copy(hit).setY(0.05).clampLength(0, CLEARING_RADIUS)
+		this.wandPoint.z = Math.max(this.wandPoint.z, WATER_EDGE)
 	}
 
 	update(dt: number) {

@@ -10,9 +10,8 @@ const point = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
  * ventanal hacia la luna. Un rato después vuelve a su percha.
  */
 export function sendOwl(office: Office, audio: AudioEngine) {
-	const owl = office.owl
+	const { owl } = office
 	const timeline = gsap.timeline()
-	if (!owl) return timeline
 
 	const home = office.owlHome.clone()
 	const leave = new THREE.CatmullRomCurve3([

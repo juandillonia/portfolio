@@ -30,7 +30,7 @@ float wisps(vec2 uv, float layer) {
 	vec2 b = (uv - flow * (other - .5)) * (4.5 + layer * 1.7) + layer * 9.;
 	float n =
 	    mix(fbm(a + phase * .2), fbm(b + other * .2), abs(phase * 2. - 1.));
-	return pow(1. - abs(n * 2. - 1.02), 9.);
+	return pow(max(1. - abs(n * 2. - 1.02), 0.), 9.);
 }
 
 void main() {
@@ -48,8 +48,9 @@ void main() {
 	float ring = smoothstep(.60, .63, deepR) * smoothstep(.80, .77, deepR);
 	float carved =
 	    texture2D(runes, vec2(around * 2., (deepR - .6) / .2)).r * ring;
-	float caustic =
-	    pow(1. - abs(vnoise(deep * 13. + n.xz * 3. + time * .3) * 2. - 1.), 6.);
+	float caustic = pow(
+	    max(1. - abs(vnoise(deep * 13. + n.xz * 3. + time * .3) * 2. - 1.), 0.),
+	    6.);
 	vec3 bed = vec3(.020, .030, .038) * (.5 + fbm(deep * 14.)) +
 	           vec3(.10, .17, .22) * caustic * .35 +
 	           vec3(.35, .62, .85) * carved * (.7 + .3 * sin(time * .8));
@@ -81,7 +82,7 @@ void main() {
 	// Reflejo de las velas y el ventanal, más fuerte al mirar de costado.
 	vec3 bounce = reflect(-view, n);
 	bounce.y = abs(bounce.y);
-	float fresnel = .03 + .97 * pow(1. - max(dot(n, view), 0.), 5.);
+	float fresnel = .03 + .97 * pow(1. - clamp(dot(n, view), 0., 1.), 5.);
 	vec3 room = min(textureCube(surroundings, bounce).rgb, 9.);
 	color = mix(color, room, fresnel * (1. - window * .7));
 

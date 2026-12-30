@@ -64,6 +64,8 @@ export class Lake {
 		const material = lake.material as THREE.ShaderMaterial
 		material.transparent = true
 		material.depthWrite = false
+		// Va antes que la niebla y los patronus, que flotan por delante.
+		lake.renderOrder = -1
 		// El reflector copia los uniformes: se vuelven a compartir.
 		material.uniforms.time = magic.time
 		material.uniforms.light = magic.light

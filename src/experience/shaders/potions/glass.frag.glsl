@@ -6,7 +6,7 @@ uniform float glow;
 void main() {
 	vec3 n = normalize(vNormalW) * (gl_FrontFacing ? 1. : -1.);
 	vec3 view = normalize(cameraPosition - vWorld);
-	float facing = max(dot(n, view), 0.);
+	float facing = clamp(dot(n, view), 0., 1.);
 	float fresnel = .04 + .96 * pow(1. - facing, 4.);
 	vec3 bounce = min(textureCube(surroundings, reflect(-view, n)).rgb, 8.);
 	vec3 behind = textureCube(surroundings, refract(-view, n, .67)).rgb;

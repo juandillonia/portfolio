@@ -228,6 +228,15 @@ export class MirrorRoom implements MemoryWorld {
 		wall.position.set(0, 4.5, -3.5)
 		const decor = new THREE.Group()
 		decor.add(floor, wall)
+		for (const side of [-1, 1]) {
+			const flank = new THREE.Mesh(
+				new THREE.PlaneGeometry(16, 9),
+				wall.material,
+			)
+			flank.position.set(side * 7, 4.5, 4.5)
+			flank.rotation.y = -side * (Math.PI / 2)
+			decor.add(flank)
+		}
 
 		const carved = this.forge.create('carved', 1, 5)
 		const column = createClusteredColumn()

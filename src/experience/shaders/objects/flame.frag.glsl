@@ -6,7 +6,7 @@ void main() {
 	p.y = p.y * .5 + .5;
 	float n = vnoise(vec2(p.x * 3., p.y * 4. - time * 4.) + vS * 90.) - .5;
 	p.x += n * .30 * p.y;
-	float w = .30 * pow(p.y + .02, .45) * (1. - p.y) * 1.75;
+	float w = .30 * pow(max(p.y + .02, 0.), .45) * (1. - p.y) * 1.75;
 	float d = abs(p.x) / max(w, .001);
 	float body = smoothstep(1., .25, d) * smoothstep(0., .08, p.y);
 	float core = smoothstep(.65, 0., d) * smoothstep(.75, .1, p.y);

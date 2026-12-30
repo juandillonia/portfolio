@@ -9,7 +9,7 @@ void main() {
 	float turn = vSeed * 40. + time * .4;
 	vec2 q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * p;
 	float puff = fbm(q * 1.8 + vSeed * 20.) * (1. - r) * (1. - r) * .20;
-	float spark = pow(1. - r, 3.) * 3.;
+	float spark = pow(max(1. - r, 0.), 3.) * 3.;
 	vec3 light = mix(mix(color, vec3(.8, .9, 1.), .25) * puff,
 	                 mix(color, vec3(1.), .4) * spark, vSpark);
 	gl_FragColor = vec4(light * vFade, 1.);

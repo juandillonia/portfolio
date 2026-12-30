@@ -85,7 +85,7 @@ void main() {
 	color = mix(color, vec3(.002, .005, .008) + .018 * mist * vec3(.5, .8, 1.),
 	            edge);
 	// Hebras de plata, como las que se vuelcan en el pensadero.
-	float strand = pow(1. - abs(curl * 2. - 1.), 14.) * edge;
+	float strand = pow(max(1. - abs(curl * 2. - 1.), 0.), 14.) * edge;
 	color += vec3(.42, .62, .80) * strand * .20;
 	color += vec3(.35, .55, .75) * wave * .45;
 

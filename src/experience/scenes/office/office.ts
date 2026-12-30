@@ -11,7 +11,7 @@ import type { MaterialForge } from '../../core/materials'
 import type { Quality } from '../../core/quality'
 import { captureReflections } from '../../core/reflections'
 import { mergeStatic } from '../../core/static-scene'
-import { Owl } from '../../creatures/owl'
+import { Owl } from '../../creatures/owl/owl'
 import { createMotes } from '../../objects/atmosphere'
 import { createCandelabra } from '../../objects/candelabra'
 import type { Candles } from '../../objects/candles'
@@ -56,7 +56,7 @@ export class Office implements Stage {
 	readonly vials = new Map<MemoryId, Vial>()
 	/** Donde se posa la lechuza. */
 	readonly owlHome = new THREE.Vector3()
-	owl: Owl | null = null
+	readonly owl = new Owl()
 
 	private candles: Candles
 	private armillary: Armillary
@@ -117,6 +117,8 @@ export class Office implements Stage {
 				color: 0xffd9a0,
 			}),
 		)
+		this.owl.object.rotation.y = -0.65
+		this.scene.add(this.owl.object)
 		this.addVials()
 		this.addLights(quality)
 		enableShadows(this.scene)
@@ -128,13 +130,6 @@ export class Office implements Stage {
 	resize(width: number, height: number) {
 		const layout = layoutFor(width, height)
 		if (layout !== this.layout) this.arrange(layout)
-	}
-
-	async loadOwl() {
-		this.owl = await Owl.create()
-		this.owl.object.position.copy(this.owlHome)
-		this.owl.object.rotation.y = -0.65
-		this.scene.add(this.owl.object)
 	}
 
 	/** El agua, los frascos y los metales reflejan la sala. */
@@ -168,7 +163,7 @@ export class Office implements Stage {
 		this.armillary.update(dt)
 		this.instrument.update(dt)
 		this.pensieve.update(dt)
-		this.owl?.update(dt)
+		this.owl.update(dt)
 		for (const vial of this.vials.values()) vial.update(dt)
 	}
 
@@ -180,7 +175,7 @@ export class Office implements Stage {
 		this.perch.position.set(...layout.perch)
 		this.owlHome.copy(this.perch.position)
 		this.owlHome.y += PERCH_HEIGHT
-		this.owl?.object.position.copy(this.owlHome)
+		this.owl.object.position.copy(this.owlHome)
 	}
 
 	private addVials() {

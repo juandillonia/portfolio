@@ -30,8 +30,8 @@ vec3 inkWorld(vec2 p) {
 		float density =
 		    smoothstep(.44, .74, d + .16 * smoothstep(.2, 2.2, around) - .06);
 		// Filamentos de plata en los pliegues del humo.
-		float thread =
-		    pow(1. - abs(d * 2. - 1.02), 30.) * smoothstep(.1, .8, around);
+		float thread = pow(max(1. - abs(d * 2. - 1.02), 0.), 30.) *
+		               smoothstep(.1, .8, around);
 		float below = exp(-around * 1.1);
 		vec3 lit =
 		    mix(vec3(.002, .006, .009), vec3(.028, .062, .075), below * .9);

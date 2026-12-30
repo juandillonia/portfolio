@@ -23,8 +23,18 @@ float blurAt(float depth) {
 	return min(abs(1. / focus - 1. / max(depth, .1)) * aperture, .012);
 }
 
-vec3 developed(vec2 uv, float depth) {
+// Un punto roto (una cuenta imposible) se reemplaza por su vecino, para que
+// el desenfoque y el resplandor no lo agranden. También frena los destellos.
+vec3 filmAt(vec2 uv) {
 	vec3 color = texture2D(tScene, uv).rgb;
+	if (any(isnan(color)) || any(isinf(color))) {
+		color = texture2D(tScene, uv + vec2(0., 2.) * texel).rgb;
+	}
+	return min(max(color, vec3(0.)), vec3(24.));
+}
+
+vec3 developed(vec2 uv, float depth) {
+	vec3 color = filmAt(uv);
 	float light = dot(color, vec3(.3, .59, .11));
 	// Las llamas y la magia no se oscurecen.
 	float shade = mix(softShade(uv, depth), 1., smoothstep(.7, 1.8, light));
@@ -46,7 +56,7 @@ void main() {
 			float there = texture2D(tShade, vUv + offset).g;
 			// Lo que está en foco no mancha lo borroso de atrás.
 			float w = there < depth - .3 ? blurAt(there) / radius : 1.;
-			color += min(texture2D(tScene, vUv + offset).rgb, 6.) * w;
+			color += min(filmAt(vUv + offset), 6.) * w;
 			weight += w;
 		}
 		color /= weight;

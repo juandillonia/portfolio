@@ -2,8 +2,7 @@ import type { Group, AnimationClip } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { clone } from 'three/addons/utils/SkeletonUtils.js'
 
-export type ModelName =
-	'stag' | 'horse' | 'fox' | 'wolf' | 'hare' | 'cat' | 'owl'
+export type ModelName = 'stag' | 'horse' | 'fox' | 'wolf' | 'hare' | 'cat'
 
 export interface Model {
 	scene: Group

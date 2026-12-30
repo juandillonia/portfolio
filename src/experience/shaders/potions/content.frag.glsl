@@ -11,7 +11,7 @@ float threads(vec3 p) {
 	p.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xz;
 	float n =
 	    fbm3(p * vec3(17., 9., 17.) + seed * 13. - vec3(0., time * .3, 0.));
-	return pow(1. - abs(n * 2. - 1.02), 10.);
+	return pow(max(1. - abs(n * 2. - 1.02), 0.), 10.);
 }
 
 void main() {
@@ -30,7 +30,7 @@ void main() {
 		return;
 	}
 	vec3 n = normalize(vNormalW);
-	float facing = max(dot(n, view), 0.);
+	float facing = clamp(dot(n, view), 0., 1.);
 	// Se avanza hacia adentro juntando hebras: eso le da volumen.
 	vec3 ray = normalize(refract(-view, n, .75)) * .028;
 	float strands = 0., pearls = 0.;
