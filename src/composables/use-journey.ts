@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
-import type { LoadedPortfolio } from '../content/api'
+import { IS_PREVIEW, type LoadedPortfolio } from '../content/api'
 import type { MemoryId } from '../content/types'
 import type { Experience } from '../experience/experience'
 import type { SpellId } from '../experience/spells/spells'
@@ -131,7 +131,8 @@ export function useJourney() {
 
 	/** Vuelve de la versión de lectura al punto de partida. */
 	function closeScroll() {
-		location.assign('/')
+		setPath('/')
+		location.reload()
 	}
 
 	/** Si se entró por un enlace directo, continúa hasta ese lugar. */
@@ -170,5 +171,6 @@ export function useJourney() {
 }
 
 function setPath(path: string) {
+	if (IS_PREVIEW) return
 	if (location.pathname !== path) history.replaceState(null, '', path)
 }

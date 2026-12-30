@@ -120,7 +120,8 @@ export class Experience {
 	/** Prepara el despacho. Al terminar ya se puede encender la varita. */
 	async load() {
 		this.resize()
-		await this.office.loadOwl()
+		// Sin un modelo se puede seguir: la visita no debe trabarse.
+		await this.office.loadOwl().catch(console.warn)
 		await this.renderer.compileAsync(this.office.scene, this.rig.camera)
 		this.renderer.setAnimationLoop((now) => this.frame(now))
 	}

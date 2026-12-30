@@ -23,7 +23,7 @@ export async function createMemory(
 			return new Library(forge, environment, portfolio.projects)
 		case 'hobbies': {
 			const forest = new Forest(forge, quality, portfolio.hobbies)
-			await forest.load()
+			await forest.load().catch(console.warn)
 			return forest
 		}
 		case 'about': {

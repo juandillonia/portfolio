@@ -4,8 +4,25 @@ import { UI_TEXT } from '../content/ui-text'
 
 const STORAGE_KEY = 'idioma'
 
+/** Algunos navegadores bloquean el guardado: no es un problema. */
+function readSaved() {
+	try {
+		return localStorage.getItem(STORAGE_KEY)
+	} catch {
+		return null
+	}
+}
+
+function save(value: Language) {
+	try {
+		localStorage.setItem(STORAGE_KEY, value)
+	} catch {
+		// Se vuelve a detectar en la próxima visita.
+	}
+}
+
 function detectLanguage(): Language {
-	const saved = localStorage.getItem(STORAGE_KEY)
+	const saved = readSaved()
 	if (saved === 'es' || saved === 'en') return saved
 	return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en'
 }
@@ -20,7 +37,7 @@ export function useLanguage() {
 
 	function toggleLanguage() {
 		language.value = language.value === 'es' ? 'en' : 'es'
-		localStorage.setItem(STORAGE_KEY, language.value)
+		save(language.value)
 	}
 	return { language, text, translate, toggleLanguage }
 }

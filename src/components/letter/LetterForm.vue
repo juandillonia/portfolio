@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useLanguage } from '../../composables/use-language'
-import { sendLetter } from '../../content/api'
+import { IS_PREVIEW, sendLetter } from '../../content/api'
 
 const MIN_MESSAGE = 10
 
@@ -115,6 +115,7 @@ async function submit() {
 		/>
 
 		<p class="letter__error" role="alert">{{ failure }}</p>
+		<p v-if="IS_PREVIEW">{{ text.letterPreview }}</p>
 		<div class="letter__actions">
 			<button type="submit" class="letter__send" :disabled="isSending">
 				{{ isSending ? text.letterSending : text.letterSend }}

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useLanguage } from '../../composables/use-language'
+import { IS_PREVIEW } from '../../content/api'
 
 const { text } = useLanguage()
 </script>
@@ -14,7 +15,7 @@ const { text } = useLanguage()
 			<div class="envelope__seal">JC</div>
 		</div>
 		<p class="sealed__text">{{ text.letterSent }}</p>
-		<p>{{ text.letterSentDetail }}</p>
+		<p>{{ IS_PREVIEW ? text.letterPreview : text.letterSentDetail }}</p>
 	</div>
 </template>
 

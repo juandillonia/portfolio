@@ -72,6 +72,9 @@ src/
 - `/pergamino` es la versión de lectura, sin 3D.
 - `?calidad=alta` o `?calidad=baja` fuerza la calidad gráfica.
 
+Con `VITE_PREVIEW=true` se arma una vista previa sin backend: las cartas no
+se mandan y la página lo avisa.
+
 Si la API vive en otro dominio, definí `VITE_API_URL` antes de compilar.
 TypeScript queda en la versión 6 porque `vue-tsc` todavía no es compatible
 con la 7.

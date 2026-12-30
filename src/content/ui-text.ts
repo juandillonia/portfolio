@@ -46,6 +46,7 @@ const es = {
 	letterCancel: 'Guardar para después',
 	letterSent: 'Tu lechuza está en camino.',
 	letterSentDetail: 'La carta le llega a Juan Cruz por mail.',
+	letterPreview: 'Vista previa: esta carta no se envía.',
 	letterFailed:
 		'La lechuza no pudo salir. Tu carta sigue acá: probá de nuevo en un rato.',
 	letterTooMany:
@@ -120,6 +121,7 @@ const en: UiText = {
 	letterCancel: 'Save for later',
 	letterSent: 'Your owl is on its way.',
 	letterSentDetail: 'Juan Cruz receives the letter by email.',
+	letterPreview: 'Preview: this letter is not sent.',
 	letterFailed:
 		'The owl could not take off. Your letter is still here: try again in a while.',
 	letterTooMany: 'The owls need some rest. Try again in a few minutes.',

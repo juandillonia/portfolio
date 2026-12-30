@@ -2,6 +2,8 @@ import fallback from './fallback.json'
 import type { Language, Portfolio } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL ?? ''
+/** Vista previa sin backend: las cartas no se mandan y se avisa. */
+export const IS_PREVIEW = import.meta.env.VITE_PREVIEW === 'true'
 /** Si la API no contesta en este tiempo, se usa la copia local. */
 const CONTENT_TIMEOUT = 2500
 
@@ -24,6 +26,9 @@ export type LetterResult = 'sent' | 'too-many' | 'failed'
 
 /** Trae el contenido de la API o, si no responde, la copia del sitio. */
 export async function loadPortfolio(): Promise<LoadedPortfolio> {
+	if (IS_PREVIEW) {
+		return { portfolio: fallback as Portfolio, isOnline: false }
+	}
 	try {
 		const response = await fetch(`${API_URL}/api/portfolio`, {
 			signal: AbortSignal.timeout(CONTENT_TIMEOUT),
@@ -37,6 +42,7 @@ export async function loadPortfolio(): Promise<LoadedPortfolio> {
 }
 
 export async function sendLetter(letter: Letter): Promise<LetterResult> {
+	if (IS_PREVIEW) return 'sent'
 	try {
 		const response = await fetch(`${API_URL}/api/letters`, {
 			method: 'POST',
