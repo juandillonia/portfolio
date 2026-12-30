@@ -4,9 +4,6 @@ import { useLanguage } from '../composables/use-language'
 
 const { isReady, isMuted, portfolio, enterCastle, setMuted } = useJourney()
 const { text, translate } = useLanguage()
-
-// El sonido viene marcado; recién suena después del primer clic.
-isMuted.value = false
 </script>
 
 <template>

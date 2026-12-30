@@ -14,6 +14,7 @@ import { MaterialForge } from './core/materials'
 import { PostProcessing } from './core/post-processing'
 import { detectQuality } from './core/quality'
 import { updatePointScale } from './core/screen'
+import { compileMaterials } from './core/warm-up'
 import { createMemory } from './scenes/memories/create-memory'
 import { Office } from './scenes/office/office'
 import type { MemoryWorld, Stage } from './scenes/stage'
@@ -62,6 +63,7 @@ export class Experience {
 	private renderer: THREE.WebGLRenderer
 	private forge: MaterialForge
 	private environment: THREE.Texture
+	private reflector: THREE.PMREMGenerator
 	private post: PostProcessing
 	private rig = new CameraRig()
 	private office: Office
@@ -106,6 +108,8 @@ export class Experience {
 		// El color final lo resuelve el último paso de imagen.
 		this.renderer.toneMapping = THREE.NoToneMapping
 		this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace
+		// Revisar cada shader obliga a esperarlo: solo sirve al desarrollar.
+		this.renderer.debug.checkShaderErrors = import.meta.env.DEV
 		this.previewCamera.layers.enable(HIDDEN_IN_WATER)
 		this.pixelRatio = Math.min(
 			window.devicePixelRatio,
@@ -113,7 +117,11 @@ export class Experience {
 		)
 
 		this.forge = new MaterialForge(this.renderer, this.quality.textureSize)
-		this.environment = createEnvironment(this.renderer)
+		this.reflector = new THREE.PMREMGenerator(this.renderer)
+		this.environment = createEnvironment(
+			this.reflector,
+			this.quality.reflectionSize,
+		)
 		this.post = new PostProcessing(this.renderer, this.quality)
 		this.office = new Office(
 			this.renderer,
@@ -140,8 +148,15 @@ export class Experience {
 	/** Prepara el despacho. Al terminar ya se puede encender la varita. */
 	async load() {
 		this.resize()
-		this.office.reflectRoom(this.quality.reflectionSize)
-		await this.renderer.compileAsync(this.office.scene, this.rig.camera)
+		await Promise.all([
+			this.renderer.compileAsync(this.office.scene, this.rig.camera),
+			this.forge.finish(),
+			compileMaterials(this.renderer, [
+				...this.post.materials,
+				...this.office.pensieve.materials,
+			]),
+		])
+		this.office.reflectRoom(this.reflector, this.quality.reflectionSize)
 		this.renderer.setAnimationLoop((now) => this.frame(now))
 	}
 
@@ -485,19 +500,24 @@ export class Experience {
 		)
 		this.lightsOf(memory)
 		this.aimPreview(memory)
+		await Promise.all([
+			this.renderer.compileAsync(memory.scene, this.previewCamera),
+			this.forge.finish(),
+		])
 		// Cada lugar se refleja a sí mismo en sus metales y sus pisos.
 		const { environment } = captureReflections(
 			this.renderer,
+			this.reflector,
 			memory.scene,
 			this.previewCamera.position,
 			this.quality.reflectionSize,
 		)
 		memory.scene.environment = environment
-		await this.renderer.compileAsync(memory.scene, this.previewCamera)
 		return memory
 	}
 
 	private async preloadMemories() {
+		await compileMaterials(this.renderer, this.post.smokeMaterials)
 		const ids: MemoryId[] = ['experience', 'projects', 'hobbies', 'about']
 		for (const id of ids) {
 			await new Promise((resolve) => setTimeout(resolve, 400))

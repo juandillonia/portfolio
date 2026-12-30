@@ -14,6 +14,7 @@ import roughFrag from '../shaders/materials/bake-rough.frag.glsl?raw'
 import rock from '../shaders/materials/rock.glsl?raw'
 import stone from '../shaders/materials/stone.glsl?raw'
 import wood from '../shaders/materials/wood.glsl?raw'
+import { compileMaterials } from './warm-up'
 
 /**
  * Cada receta es un shader con `vec4 surf(vec2 uv)`: color y altura.
@@ -33,23 +34,41 @@ const RECIPES = {
 export type MaterialName = keyof typeof RECIPES
 
 interface BakedMaps {
-	color: THREE.Texture
-	normal: THREE.Texture
-	rough: THREE.Texture
+	color: THREE.WebGLRenderTarget
+	normal: THREE.WebGLRenderTarget
+	rough: THREE.WebGLRenderTarget
 }
 
 /**
- * Fábrica de materiales: hornea las texturas en la GPU al arrancar, así el
+ * Fábrica de materiales: dibuja las texturas en la GPU al arrancar, así el
  * sitio no descarga ni una sola imagen de piedra o madera.
+ *
+ * `create` devuelve el material enseguida, con las texturas en blanco, y
+ * `finish` las dibuja todas juntas.
  */
 export class MaterialForge {
 	private baked = new Map<MaterialName, BakedMaps>()
 	private created = new Map<string, THREE.MeshStandardMaterial>()
+	private pending: MaterialName[] = []
+	private quad = new FullScreenQuad()
+
+	private readonly heightMap = { value: null as THREE.Texture | null }
+	private readonly bump = { value: 1 }
+	private readonly range = { value: new THREE.Vector2() }
+	private readonly bakers: Record<keyof BakedMaps, THREE.ShaderMaterial>
 
 	constructor(
 		private renderer: THREE.WebGLRenderer,
 		private size: number,
-	) {}
+	) {
+		const { heightMap, bump, range } = this
+		const texel = { value: 1 / size }
+		this.bakers = {
+			color: createBaker(colorFrag, { heightMap }),
+			normal: createBaker(normalFrag, { heightMap, texel, bump }),
+			rough: createBaker(roughFrag, { heightMap, range }),
+		}
+	}
 
 	/** Material con la textura repetida `repeatX` por `repeatY` veces. */
 	create(
@@ -63,16 +82,11 @@ export class MaterialForge {
 		const existing = this.created.get(key)
 		if (existing) return existing
 
-		const maps = this.bake(name)
-		const repeated = (texture: THREE.Texture) => {
-			const copy = texture.clone()
-			copy.repeat.set(repeatX, repeatY)
-			return copy
-		}
+		const maps = this.mapsOf(name)
 		const material = new THREE.MeshStandardMaterial({
-			map: repeated(maps.color),
-			normalMap: repeated(maps.normal),
-			roughnessMap: repeated(maps.rough),
+			map: this.repeat(maps.color.texture, repeatX, repeatY),
+			normalMap: this.repeat(maps.normal.texture, repeatX, repeatY),
+			roughnessMap: this.repeat(maps.rough.texture, repeatX, repeatY),
 			roughness: 1,
 			metalness: 0,
 			...extra,
@@ -81,90 +95,109 @@ export class MaterialForge {
 		return material
 	}
 
-	private bake(name: MaterialName): BakedMaps {
-		const cached = this.baked.get(name)
-		if (cached) return cached
+	/** Dibuja las texturas que falten. Hay que esperarla antes de mostrar. */
+	async finish() {
+		const names = this.pending.splice(0)
+		if (!names.length) return
+		const surfaces = names.map((name) => createSurface(name))
+		const { color, normal, rough } = this.bakers
+		await compileMaterials(this.renderer, [
+			...surfaces,
+			color,
+			normal,
+			rough,
+		])
 
-		const { surface, bump, rough } = RECIPES[name]
-		const relief = this.createTarget(THREE.HalfFloatType)
-		this.draw(
-			relief,
-			`${noise}${tileNoise}${surface}
-			varying vec2 vUv;
-			void main() { gl_FragColor = surf(vUv); }`,
-		)
-		const heightMap = { value: relief.texture }
-		const maps = {
-			color: this.bakeMap(colorFrag, { heightMap }),
-			normal: this.bakeMap(normalFrag, {
-				heightMap,
-				texel: { value: 1 / this.size },
-				bump: { value: bump },
-			}),
-			rough: this.bakeMap(roughFrag, {
-				heightMap,
-				range: { value: new THREE.Vector2(...rough) },
-			}),
-		}
-		maps.color.colorSpace = THREE.SRGBColorSpace
-		relief.dispose()
-		this.baked.set(name, maps)
-		return maps
-	}
-
-	/**
-	 * Dibuja un mapa y lo lee como textura común. Una textura común se
-	 * puede clonar con distintas repeticiones sin ocupar más memoria.
-	 */
-	private bakeMap(
-		fragmentShader: string,
-		uniforms: Record<string, THREE.IUniform>,
-	) {
-		const { size } = this
-		const target = this.createTarget(THREE.UnsignedByteType)
-		this.draw(target, fragmentShader, uniforms)
-		const pixels = new Uint8Array(size * size * 4)
-		this.renderer.readRenderTargetPixels(target, 0, 0, size, size, pixels)
-		target.dispose()
-
-		const texture = new THREE.DataTexture(pixels, size, size)
-		texture.wrapS = texture.wrapT = THREE.RepeatWrapping
-		texture.minFilter = THREE.LinearMipmapLinearFilter
-		texture.magFilter = THREE.LinearFilter
-		texture.generateMipmaps = true
-		texture.anisotropy = 8
-		texture.needsUpdate = true
-		return texture
-	}
-
-	private createTarget(type: THREE.TextureDataType) {
-		return new THREE.WebGLRenderTarget(this.size, this.size, {
-			type,
+		const relief = new THREE.WebGLRenderTarget(this.size, this.size, {
+			type: THREE.HalfFloatType,
 			depthBuffer: false,
 			wrapS: THREE.RepeatWrapping,
 			wrapT: THREE.RepeatWrapping,
 		})
+		const previous = this.renderer.getRenderTarget()
+		names.forEach((name, i) => {
+			const maps = this.baked.get(name)!
+			this.draw(surfaces[i]!, relief)
+			this.heightMap.value = relief.texture
+			this.bump.value = RECIPES[name].bump
+			this.range.value.fromArray(RECIPES[name].rough)
+			this.draw(color, maps.color)
+			this.draw(normal, maps.normal)
+			this.draw(rough, maps.rough)
+			surfaces[i]!.dispose()
+		})
+		this.renderer.setRenderTarget(previous)
+		relief.dispose()
 	}
 
-	private draw(
-		target: THREE.WebGLRenderTarget,
-		fragmentShader: string,
-		uniforms: Record<string, THREE.IUniform> = {},
-	) {
-		const quad = new FullScreenQuad(
-			new THREE.ShaderMaterial({
-				vertexShader: fullscreenVert,
-				fragmentShader,
-				uniforms,
-				depthTest: false,
-				depthWrite: false,
-				blending: THREE.NoBlending,
-			}),
-		)
-		this.renderer.setRenderTarget(target)
-		quad.render(this.renderer)
-		this.renderer.setRenderTarget(null)
-		quad.material.dispose()
-		quad.dispose()
+	private mapsOf(name: MaterialName) {
+		let maps = this.baked.get(name)
+		if (!maps) {
+			maps = {
+				color: this.createMap(THREE.SRGBColorSpace),
+				normal: this.createMap(),
+				rough: this.createMap(),
+			}
+			this.baked.set(name, maps)
+			this.pending.push(name)
+		}
+		return maps
 	}
+
+	private createMap(colorSpace: THREE.ColorSpace = THREE.NoColorSpace) {
+		const map = new THREE.WebGLRenderTarget(this.size, this.size, {
+			depthBuffer: false,
+			colorSpace,
+			wrapS: THREE.RepeatWrapping,
+			wrapT: THREE.RepeatWrapping,
+			magFilter: THREE.LinearFilter,
+			minFilter: THREE.LinearMipmapLinearFilter,
+			generateMipmaps: true,
+			anisotropy: 8,
+		})
+		this.renderer.initRenderTarget(map)
+		return map
+	}
+
+	/** La misma imagen de la placa de video, con otra repetición. */
+	private repeat(texture: THREE.Texture, x: number, y: number) {
+		const copy = texture.clone()
+		copy.repeat.set(x, y)
+		const { properties } = this.renderer
+		const original = properties.get(texture) as GpuTexture
+		const shared = properties.get(copy) as GpuTexture
+		shared.__webglTexture = original.__webglTexture
+		return copy
+	}
+
+	private draw(material: THREE.Material, target: THREE.WebGLRenderTarget) {
+		this.quad.material = material
+		this.renderer.setRenderTarget(target)
+		this.quad.render(this.renderer)
+	}
+}
+
+/** Lo que three.js anota de cada textura subida a la placa. */
+interface GpuTexture {
+	__webglTexture?: WebGLTexture
+}
+
+function createSurface(name: MaterialName) {
+	return createBaker(`${noise}${tileNoise}${RECIPES[name].surface}
+		varying vec2 vUv;
+		void main() { gl_FragColor = surf(vUv); }`)
+}
+
+function createBaker(
+	fragmentShader: string,
+	uniforms: Record<string, THREE.IUniform> = {},
+) {
+	return new THREE.ShaderMaterial({
+		vertexShader: fullscreenVert,
+		fragmentShader,
+		uniforms,
+		depthTest: false,
+		depthWrite: false,
+		blending: THREE.NoBlending,
+	})
 }

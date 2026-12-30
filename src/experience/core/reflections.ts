@@ -14,6 +14,7 @@ export interface Reflections {
  */
 export function captureReflections(
 	renderer: THREE.WebGLRenderer,
+	generator: THREE.PMREMGenerator,
 	scene: THREE.Scene,
 	from: THREE.Vector3,
 	size: number,
@@ -31,9 +32,7 @@ export function captureReflections(
 	camera.position.copy(from)
 	camera.update(renderer, scene)
 
-	const generator = new THREE.PMREMGenerator(renderer)
 	const environment = generator.fromCubemap(target.texture).texture
-	generator.dispose()
 
 	light.value = before.light
 	flame.value = before.flame

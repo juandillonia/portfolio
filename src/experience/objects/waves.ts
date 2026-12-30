@@ -16,7 +16,7 @@ export class WaveSurface {
 	private back: THREE.WebGLRenderTarget
 	private drops: THREE.Vector4[] = []
 	private pending = 0
-	private material: THREE.ShaderMaterial
+	readonly material: THREE.ShaderMaterial
 	private quad: FullScreenQuad
 
 	constructor(

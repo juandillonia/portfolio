@@ -133,11 +133,12 @@ export class Office implements Stage {
 	}
 
 	/** El agua, los frascos y los metales reflejan la sala. */
-	reflectRoom(size: number) {
+	reflectRoom(generator: THREE.PMREMGenerator, size: number) {
 		const eye = this.pensieve.surfaceCenter
 		eye.y += 0.75
 		const { cube, environment } = captureReflections(
 			this.renderer,
+			generator,
 			this.scene,
 			eye,
 			size,

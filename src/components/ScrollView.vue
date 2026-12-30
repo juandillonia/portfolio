@@ -52,7 +52,7 @@ const wasSent = ref(false)
 						rel="noopener"
 						>LinkedIn</a
 					>
-					<a v-if="loaded?.isOnline" :href="cvUrl(language)">
+					<a v-if="loaded.isOnline" :href="cvUrl(language)">
 						{{ text.downloadCv }}
 					</a>
 				</p>

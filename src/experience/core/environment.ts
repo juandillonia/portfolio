@@ -4,7 +4,10 @@ import * as THREE from 'three'
  * Entorno que reflejan los metales: un cuarto oscuro con velas cálidas a
  * los costados y una ventana azul de luna atrás.
  */
-export function createEnvironment(renderer: THREE.WebGLRenderer) {
+export function createEnvironment(
+	generator: THREE.PMREMGenerator,
+	size: number,
+) {
 	const room = new THREE.Scene()
 	room.background = new THREE.Color(0x06080d)
 	const addPanel = (
@@ -30,8 +33,6 @@ export function createEnvironment(renderer: THREE.WebGLRenderer) {
 	addPanel(0xffb070, 5, [2, 1], [1, 6, 5])
 	addPanel(0x2a1a10, 1, [20, 20], [0, -5, 0])
 
-	const generator = new THREE.PMREMGenerator(renderer)
-	const { texture } = generator.fromScene(room, 0.03)
-	generator.dispose()
-	return texture
+	// Con el tamaño de los reflejos reales, los shaders sirven para los dos.
+	return generator.fromScene(room, 0.03, 0.1, 100, { size }).texture
 }

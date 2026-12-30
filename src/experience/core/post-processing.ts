@@ -86,6 +86,25 @@ export class PostProcessing {
 		this.composer.addPass(this.finish)
 	}
 
+	/** Shaders que se usan desde el primer cuadro. */
+	get materials() {
+		const { bloom } = this
+		return [
+			this.occlusion.material,
+			this.lens.material,
+			bloom.materialHighPassFilter,
+			...bloom.separableBlurMaterials,
+			bloom.compositeMaterial,
+			bloom.blendMaterial,
+			this.finish.material,
+		]
+	}
+
+	/** Shaders del humo: recién hacen falta al entrar a un recuerdo. */
+	get smokeMaterials() {
+		return [this.veil.material, this.ink.material]
+	}
+
 	/** Saca el desenfoque de lente: lo primero que se resigna si va lento. */
 	simplify() {
 		this.lens.uniforms.aperture!.value = 0

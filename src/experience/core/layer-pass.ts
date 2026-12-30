@@ -31,6 +31,10 @@ export class LayerPass {
 		return this.target.texture
 	}
 
+	get material() {
+		return this.quad.material as THREE.Material
+	}
+
 	setSize(width: number, height: number, scale: number) {
 		this.target.setSize(
 			Math.max(1, Math.round(width * scale)),

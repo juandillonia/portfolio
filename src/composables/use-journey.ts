@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef } from 'vue'
-import { IS_PREVIEW, type LoadedPortfolio } from '../content/api'
+import { IS_PREVIEW, LOCAL_CONTENT } from '../content/api'
 import type { MemoryId } from '../content/types'
 import type { Experience } from '../experience/experience'
 import type { SpellId } from '../experience/spells/spells'
@@ -32,17 +32,18 @@ const memoryId = ref<MemoryId | null>(null)
 const stop = ref<number | null>(null)
 /** Cuánto se caminó dentro del recuerdo. */
 const steps = ref(0)
-const isMuted = ref(true)
+/** El sonido viene marcado; recién suena después del primer clic. */
+const isMuted = ref(false)
 const isReady = ref(false)
 const experience = shallowRef<Experience | null>(null)
-const loaded = shallowRef<LoadedPortfolio | null>(null)
+const loaded = shallowRef(LOCAL_CONTENT)
 
 /** Lo que pidió la dirección con la que se abrió el sitio. */
 let destination = location.pathname
 
 /** Estado y acciones de todo el recorrido. */
 export function useJourney() {
-	const portfolio = computed(() => loaded.value!.portfolio)
+	const portfolio = computed(() => loaded.value.portfolio)
 
 	const stopCount = computed(() => {
 		const content = portfolio.value

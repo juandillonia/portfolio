@@ -98,6 +98,10 @@ export class FluidSimulation {
 		this.fillWithSilver()
 	}
 
+	get materials() {
+		return Object.values(this.steps)
+	}
+
 	get dye() {
 		return this.dyeBuffer.read
 	}

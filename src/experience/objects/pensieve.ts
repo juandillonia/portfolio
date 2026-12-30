@@ -101,6 +101,11 @@ export class Pensieve {
 		return center
 	}
 
+	/** Shaders de las simulaciones, para compilarlos de antemano. */
+	get materials() {
+		return [...this.fluid.materials, this.waves.material]
+	}
+
 	/** Golpea el agua en (x, y), con coordenadas de 0 a 1. */
 	ripple(x: number, y: number, strength: number) {
 		this.waves.drop(x, y, 0.045, strength * 0.5)

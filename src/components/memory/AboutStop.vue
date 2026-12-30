@@ -45,7 +45,7 @@ const { language, text, translate } = useLanguage()
 				LinkedIn
 			</a>
 			<a
-				v-if="loaded?.isOnline"
+				v-if="loaded.isOnline"
 				class="ink-button"
 				:href="cvUrl(language)"
 			>

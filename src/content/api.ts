@@ -24,11 +24,15 @@ export interface Letter {
 
 export type LetterResult = 'sent' | 'too-many' | 'failed'
 
+/** La copia del sitio: sirve hasta que contesta la API, o si no contesta. */
+export const LOCAL_CONTENT: LoadedPortfolio = {
+	portfolio: fallback as Portfolio,
+	isOnline: false,
+}
+
 /** Trae el contenido de la API o, si no responde, la copia del sitio. */
 export async function loadPortfolio(): Promise<LoadedPortfolio> {
-	if (IS_PREVIEW) {
-		return { portfolio: fallback as Portfolio, isOnline: false }
-	}
+	if (IS_PREVIEW) return LOCAL_CONTENT
 	try {
 		const response = await fetch(`${API_URL}/api/portfolio`, {
 			signal: AbortSignal.timeout(CONTENT_TIMEOUT),
@@ -37,7 +41,7 @@ export async function loadPortfolio(): Promise<LoadedPortfolio> {
 		return { portfolio: await response.json(), isOnline: true }
 	} catch (error) {
 		console.warn('La API no responde, uso la copia local:', error)
-		return { portfolio: fallback as Portfolio, isOnline: false }
+		return LOCAL_CONTENT
 	}
 }
 
