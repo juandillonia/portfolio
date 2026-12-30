@@ -1,8 +1,8 @@
 import { computed, ref, watchEffect } from 'vue'
 import type { Language, Localized } from '../content/types'
 import { UI_TEXT } from '../content/ui-text'
-import { PAGE_META } from '../seo/pages'
-import { isEnglishHome, isHome, setHomePath } from './site-path'
+import { PAGES } from '../seo/pages'
+import { currentPage, setPage } from './site-path'
 
 const STORAGE_KEY = 'idioma'
 
@@ -24,7 +24,9 @@ function save(value: Language) {
 }
 
 function detectLanguage(): Language {
-	if (isEnglishHome()) return 'en'
+	// Una dirección en un idioma se abre en ese idioma.
+	const page = currentPage()
+	if (page && location.pathname !== '/') return page.language
 	const saved = readSaved()
 	if (saved === 'es' || saved === 'en') return saved
 	return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en'
@@ -33,7 +35,8 @@ function detectLanguage(): Language {
 const language = ref<Language>(detectLanguage())
 watchEffect(() => {
 	document.documentElement.lang = language.value
-	document.title = PAGE_META[language.value].title
+	const id = currentPage()?.id ?? 'home'
+	document.title = PAGES[id][language.value].title
 })
 
 /** Idioma actual, textos de la interfaz y traducción del contenido. */
@@ -44,7 +47,8 @@ export function useLanguage() {
 	function toggleLanguage() {
 		language.value = language.value === 'es' ? 'en' : 'es'
 		save(language.value)
-		if (isHome()) setHomePath(language.value)
+		const page = currentPage()
+		if (page) setPage(page.id, language.value)
 	}
 	return { language, text, translate, toggleLanguage }
 }

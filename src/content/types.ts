@@ -16,6 +16,8 @@ export interface Profile {
 	summary: Localized
 	about: Localized
 	languages: Localized
+	/** Si escucha ofertas, y de qué tipo. */
+	availability: Localized
 	linkedin: string
 }
 

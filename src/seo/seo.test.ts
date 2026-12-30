@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fallback from '../content/fallback.json'
 import type { Language, Portfolio } from '../content/types'
 import { buildLlmsText } from './llms-text'
-import { PAGE_META } from './pages'
+import { PAGES, PAGE_IDS } from './pages'
 import { buildSummaryHtml } from './summary-html'
 
 const portfolio = fallback as Portfolio
@@ -10,7 +10,7 @@ const portfolio = fallback as Portfolio
 describe.each<Language>(['es', 'en'])('textos para buscadores (%s)', (lang) => {
 	const texts = [
 		buildLlmsText(portfolio, lang),
-		buildSummaryHtml(portfolio, lang),
+		buildSummaryHtml(portfolio, lang, 'home'),
 	]
 
 	it('nombran todos los trabajos y proyectos', () => {
@@ -29,7 +29,10 @@ describe.each<Language>(['es', 'en'])('textos para buscadores (%s)', (lang) => {
 	})
 
 	it('entran en un resultado de búsqueda', () => {
-		expect(PAGE_META[lang].title.length).toBeLessThanOrEqual(65)
-		expect(PAGE_META[lang].description.length).toBeLessThanOrEqual(160)
+		for (const id of PAGE_IDS) {
+			const { title, description } = PAGES[id][lang]
+			expect(title.length).toBeLessThanOrEqual(65)
+			expect(description.length).toBeLessThanOrEqual(160)
+		}
 	})
 })

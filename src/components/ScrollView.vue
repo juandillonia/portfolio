@@ -45,6 +45,11 @@ const wasSent = ref(false)
 				</p>
 				<p>{{ translate(portfolio.profile.summary) }}</p>
 				<p>{{ translate(portfolio.profile.about) }}</p>
+				<p>
+					<strong>{{
+						translate(portfolio.profile.availability)
+					}}</strong>
+				</p>
 				<p class="scroll__links">
 					<a
 						:href="portfolio.profile.linkedin"

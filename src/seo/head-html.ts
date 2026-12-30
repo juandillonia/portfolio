@@ -1,21 +1,20 @@
 import type { Language, Portfolio } from '../content/types'
-import {
-	HOME_PATHS,
-	LLMS_PATHS,
-	PAGE_META,
-	SITE_URL,
-	otherLanguage,
-} from './pages'
+import { JSON_PATH, LLMS_PATHS, PAGES, SITE_URL, type PageId } from './pages'
 
-const homeUrl = (language: Language) => SITE_URL + HOME_PATHS[language]
+const LOCALES: Record<Language, string> = { es: 'es_AR', en: 'en_US' }
 
 /** Ficha de datos de schema.org: quién es, qué hace y qué sabe. */
-function buildStructuredData(portfolio: Portfolio, language: Language) {
+function buildStructuredData(
+	portfolio: Portfolio,
+	language: Language,
+	id: PageId,
+) {
 	const { profile, experiences, education, skills } = portfolio
 	return {
 		'@context': 'https://schema.org',
 		'@type': 'ProfilePage',
-		url: homeUrl(language),
+		name: PAGES[id][language].title,
+		url: SITE_URL + PAGES[id][language].path,
 		inLanguage: language,
 		mainEntity: {
 			'@type': 'Person',
@@ -38,6 +37,10 @@ function buildStructuredData(portfolio: Portfolio, language: Language) {
 				'@type': 'CollegeOrUniversity',
 				name: education[0].place,
 			},
+			seeks: {
+				'@type': 'Demand',
+				description: profile.availability[language],
+			},
 			knowsLanguage: ['es', 'en'],
 			knowsAbout: skills.flatMap((group) => group.items[language]),
 			sameAs: [profile.linkedin, 'https://github.com/juandillonia'],
@@ -46,25 +49,29 @@ function buildStructuredData(portfolio: Portfolio, language: Language) {
 }
 
 /** Lo que va en el <head> y cambia con el idioma. */
-export function buildHeadHtml(portfolio: Portfolio, language: Language) {
-	const { title, description, locale } = PAGE_META[language]
-	const url = homeUrl(language)
-	const data = JSON.stringify(buildStructuredData(portfolio, language))
+export function buildHeadHtml(
+	portfolio: Portfolio,
+	language: Language,
+	id: PageId,
+) {
+	const { title, description, path } = PAGES[id][language]
+	const url = SITE_URL + path
+	const spanishUrl = SITE_URL + PAGES[id].es.path
+	const englishUrl = SITE_URL + PAGES[id].en.path
+	const data = JSON.stringify(buildStructuredData(portfolio, language, id))
 	return [
 		`<title>${title}</title>`,
 		`<meta name="description" content="${description}" />`,
 		`<link rel="canonical" href="${url}" />`,
-		`<link rel="alternate" hreflang="es" href="${homeUrl('es')}" />`,
-		`<link rel="alternate" hreflang="en" href="${homeUrl('en')}" />`,
-		`<link rel="alternate" hreflang="x-default" href="${homeUrl('es')}" />`,
+		`<link rel="alternate" hreflang="es" href="${spanishUrl}" />`,
+		`<link rel="alternate" hreflang="en" href="${englishUrl}" />`,
+		`<link rel="alternate" hreflang="x-default" href="${spanishUrl}" />`,
 		`<link rel="alternate" type="text/markdown" href="${SITE_URL}${LLMS_PATHS[language]}" />`,
+		`<link rel="alternate" type="application/json" href="${JSON_PATH}" />`,
 		`<meta property="og:title" content="${title}" />`,
 		`<meta property="og:description" content="${description}" />`,
 		`<meta property="og:url" content="${url}" />`,
-		`<meta property="og:locale" content="${locale}" />`,
-		`<meta property="og:locale:alternate" content="${
-			PAGE_META[otherLanguage(language)].locale
-		}" />`,
+		`<meta property="og:locale" content="${LOCALES[language]}" />`,
 		`<script type="application/ld+json">${data.replaceAll(
 			'<',
 			'\\u003c',

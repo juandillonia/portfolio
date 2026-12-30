@@ -1,6 +1,6 @@
 import { IS_PREVIEW } from '../content/api'
 import type { Language } from '../content/types'
-import { HOME_PATHS } from '../seo/pages'
+import { PAGES, findPage, type PageId } from '../seo/pages'
 
 /** Cambia la dirección del navegador sin recargar la página. */
 export function setPath(path: string) {
@@ -8,9 +8,11 @@ export function setPath(path: string) {
 	if (location.pathname !== path) history.replaceState(null, '', path)
 }
 
-export const isHome = () =>
-	Object.values(HOME_PATHS).includes(location.pathname)
+/** Pone la dirección y el título de una página, en su idioma. */
+export function setPage(id: PageId, language: Language) {
+	setPath(PAGES[id][language].path)
+	document.title = PAGES[id][language].title
+}
 
-export const isEnglishHome = () => location.pathname === HOME_PATHS.en
-
-export const setHomePath = (language: Language) => setPath(HOME_PATHS[language])
+/** La página que pide la dirección actual, o `null` si no es una. */
+export const currentPage = () => findPage(location.pathname)

@@ -75,8 +75,10 @@ src/
 
 - `/experiencia`, `/proyectos`, `/hobbies`, `/sobre-mi` y `/lechuza` llevan
   directo a cada lugar.
-- `/en.html` abre el sitio en inglés.
-- `/sitemap.xml`, `/robots.txt`, `/llms.txt` y `/llms-en.txt` son para
+- `/en.html` abre el sitio en inglés. Cada recuerdo tiene su página en
+  los dos idiomas (`/proyectos.html`, `/projects.html`): están en
+  `src/seo/pages.ts`.
+- `/sitemap.xml`, `/robots.txt`, `/llms.txt`, `/llms-en.txt` y `/portfolio.json` son para
   buscadores y asistentes de IA. Salen del mismo contenido.
 - `/pergamino` es la versión de lectura, sin 3D.
 - `?calidad=alta`, `media` o `baja` fuerza la calidad gráfica.

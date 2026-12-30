@@ -1,24 +1,33 @@
 import type { Language } from '../content/types'
-import { HOME_PATHS, SITE_URL } from './pages'
+import { LANGUAGES, PAGES, PAGE_IDS, SITE_URL, type PageId } from './pages'
 
-const LANGUAGES: Language[] = ['es', 'en']
+const url = (id: PageId, language: Language) =>
+	SITE_URL + PAGES[id][language].path
 
-/** Las portadas en los dos idiomas, cada una apuntando a la otra. */
-export function buildSitemap() {
-	const alternates = LANGUAGES.map(
-		(language) =>
-			`\t\t<xhtml:link rel="alternate" hreflang="${language}" ` +
-			`href="${SITE_URL}${HOME_PATHS[language]}"/>`,
-	).join('\n')
-	const pages = LANGUAGES.map(
-		(language) =>
-			`\t<url>\n\t\t<loc>${SITE_URL}${HOME_PATHS[language]}</loc>\n` +
-			`${alternates}\n\t</url>`,
-	).join('\n')
-	return (
-		'<?xml version="1.0" encoding="UTF-8"?>\n' +
-		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n' +
-		'\txmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
-		`${pages}\n</urlset>\n`
+/** Una entrada por página e idioma, con el enlace a su traducción. */
+function buildEntry(id: PageId, language: Language) {
+	const translations = LANGUAGES.map(
+		(other) =>
+			`\t\t<xhtml:link rel="alternate" hreflang="${other}" ` +
+			`href="${url(id, other)}"/>`,
 	)
+	return [
+		'\t<url>',
+		`\t\t<loc>${url(id, language)}</loc>`,
+		...translations,
+		'\t</url>',
+	].join('\n')
+}
+
+export function buildSitemap() {
+	const entries = PAGE_IDS.flatMap((id) =>
+		LANGUAGES.map((language) => buildEntry(id, language)),
+	)
+	return [
+		'<?xml version="1.0" encoding="UTF-8"?>',
+		'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
+		'\txmlns:xhtml="http://www.w3.org/1999/xhtml">',
+		...entries,
+		'</urlset>\n',
+	].join('\n')
 }

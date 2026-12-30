@@ -31,6 +31,9 @@ const { language, text, translate } = useLanguage()
 		</header>
 		<p class="stop__text">{{ translate(portfolio.profile.summary) }}</p>
 		<p class="stop__text">{{ translate(portfolio.profile.about) }}</p>
+		<p class="stop__text">
+			<strong>{{ translate(portfolio.profile.availability) }}</strong>
+		</p>
 		<p class="stop__meta">
 			{{ translate(portfolio.profile.location) }}<br />
 			{{ translate(portfolio.profile.languages) }}

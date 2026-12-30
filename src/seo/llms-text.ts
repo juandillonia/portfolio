@@ -1,7 +1,9 @@
 import type { Language, Localized, Portfolio } from '../content/types'
 import {
-	HOME_PATHS,
+	JSON_PATH,
 	LLMS_PATHS,
+	PAGES,
+	PAGE_IDS,
 	SITE_URL,
 	SUMMARY_TEXT,
 	otherLanguage,
@@ -34,10 +36,15 @@ export function buildLlmsText(portfolio: Portfolio, language: Language) {
 		(item) => `- ${t(item.title)}, ${item.place} (${t(item.period)})`,
 	)
 
+	const pages = PAGE_IDS.map(
+		(id) => `- [${text[id]}](${SITE_URL}${PAGES[id][language].path})`,
+	)
+
 	return [
 		`# ${profile.name}`,
 		`> ${t(profile.role)}, ${t(profile.location)}. ${t(profile.summary)}`,
 		t(profile.about),
+		t(profile.availability),
 		`## ${text.experience}`,
 		...jobs,
 		`## ${text.projects}`,
@@ -48,10 +55,11 @@ export function buildLlmsText(portfolio: Portfolio, language: Language) {
 		education.join('\n'),
 		`## ${text.contact}`,
 		[
-			`- [${text.website}](${SITE_URL}${HOME_PATHS[language]})`,
+			...pages,
 			`- [${text.contactForm}](${SITE_URL}/lechuza)`,
 			`- [LinkedIn](${profile.linkedin})`,
 			`- [${text.otherLanguage}](${SITE_URL}${LLMS_PATHS[other]})`,
+			`- [${text.data}](${SITE_URL}${JSON_PATH})`,
 		].join('\n'),
 	]
 		.join('\n\n')
