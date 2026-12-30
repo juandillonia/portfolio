@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useJourney } from '../composables/use-journey'
 import { useLanguage } from '../composables/use-language'
 import { useWalkKeys } from '../composables/use-walk-keys'
@@ -9,14 +9,21 @@ import MemoryScreen from './memory/MemoryScreen.vue'
 import OfficeHotspots from './OfficeHotspots.vue'
 import SpeedMeter from './SpeedMeter.vue'
 import SpellBook from './SpellBook.vue'
-import ThresholdScreen from './ThresholdScreen.vue'
 import TopBar from './TopBar.vue'
 import WandLayer from './wand/WandLayer.vue'
 
 const canvas = ref<HTMLCanvasElement>()
-const { place, experience, portfolio, isReady, isBookOpen, closeBook, goBack } =
-	useJourney()
-const { text, language } = useLanguage()
+const {
+	place,
+	experience,
+	content,
+	audio,
+	isReady,
+	isBookOpen,
+	closeBook,
+	goBack,
+} = useJourney()
+const { text } = useLanguage()
 useWalkKeys()
 
 /** Con `?medir` en la dirección se ve qué tan fluido va. */
@@ -31,18 +38,12 @@ function handleKey(event: KeyboardEvent) {
 }
 
 onMounted(async () => {
-	// Las tapas y los estandartes se dibujan con esta letra.
-	await document.fonts.load('700 40px Cinzel')
-	experience.value = new Experience(canvas.value!, portfolio.value)
-	experience.value.audio.setLanguage(language.value)
+	experience.value = new Experience(canvas.value!, content, audio)
 	window.addEventListener('resize', handleResize)
 	window.addEventListener('keydown', handleKey)
 	await experience.value.load()
 	isReady.value = true
 })
-
-/** La voz de los hechizos habla el idioma del sitio. */
-watch(language, (value) => experience.value?.audio.setLanguage(value))
 
 onBeforeUnmount(() => {
 	window.removeEventListener('resize', handleResize)
@@ -56,9 +57,6 @@ onBeforeUnmount(() => {
 		<canvas ref="canvas" class="castle__canvas" aria-hidden="true" />
 		<WandLayer />
 
-		<Transition name="fade">
-			<ThresholdScreen v-if="place === 'threshold'" />
-		</Transition>
 		<OfficeHotspots />
 		<Transition name="fade">
 			<MemoryScreen v-if="place === 'memory'" />
@@ -74,7 +72,7 @@ onBeforeUnmount(() => {
 		<SpeedMeter v-if="isMeasuring && experience" :experience="experience" />
 		<Transition name="fade">
 			<button
-				v-if="place === 'traveling'"
+				v-if="place === 'traveling' && isReady"
 				class="button button--secondary castle__skip"
 				type="button"
 				@click="experience?.hurry()"

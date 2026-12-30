@@ -2,7 +2,7 @@ import gsap from 'gsap'
 import * as THREE from 'three'
 import type { MemoryId, Portfolio } from '../content/types'
 import './core/safe-light'
-import { AudioEngine } from './audio/audio-engine'
+import type { AudioEngine } from './audio/audio-engine'
 import { CameraRig, type Shot } from './core/camera-rig'
 import { createEnvironment } from './core/environment'
 import { updateLevitation } from './core/levitation'
@@ -15,7 +15,7 @@ import { Pace } from './core/pace'
 import { PostProcessing } from './core/post-processing'
 import { detectQuality, type Quality } from './core/quality'
 import { updatePointScale } from './core/screen'
-import { haste } from './core/breathe'
+import { gpuDone, haste } from './core/breathe'
 import { rehearse } from './core/rehearsal'
 import { compileMaterials } from './core/warm-up'
 import { createMemory } from './scenes/memories/create-memory'
@@ -40,6 +40,8 @@ const OWL_SHOT = {
 /** Hasta dónde se puede caminar en el despacho (metros). */
 const OFFICE_WALK = { min: -0.5, max: 2.2, speed: 2.2 }
 const PREVIEW_SIZE = 512
+/** Segundos desde Lumos hasta que se puede tocar algo. */
+const USABLE_AFTER = 0.7
 /** Dentro de un recuerdo la mirada sigue mucho más a la varita. */
 const MEMORY_FREEDOM = 7
 /** Distancia entre la varita y un objeto para poder tocarlo (metros). */
@@ -67,7 +69,6 @@ function gpuNameOf(renderer: THREE.WebGLRenderer) {
  * le pide entrar, salir, lanzar hechizos o mandar la lechuza.
  */
 export class Experience {
-	readonly audio = new AudioEngine()
 	private readonly quality: Quality
 	private readonly reducedMotion = matchMedia(
 		'(prefers-reduced-motion: reduce)',
@@ -86,6 +87,8 @@ export class Experience {
 	private stage: Stage
 	private memories = new Map<MemoryId, Promise<MemoryWorld>>()
 	private memory: MemoryWorld | null = null
+	/** El recuerdo que la persona eligió y todavía se está armando. */
+	private awaited: Promise<MemoryWorld> | null = null
 	private spellLights = new Map<Stage, SpellLights>()
 	private preview = new THREE.WebGLRenderTarget(PREVIEW_SIZE, PREVIEW_SIZE)
 	private previewCamera = new THREE.PerspectiveCamera(60, 1, 0.05, 400)
@@ -111,13 +114,17 @@ export class Experience {
 	private sacrifices: (() => void)[] = []
 	/** Recuerdos que se están preparando ahora mismo. */
 	private loading = 0
+	/** Cuándo se pudo ver el despacho (ms desde que abrió la página). */
+	private readyAt = 0
 	/** Qué se está preparando, para el medidor de `?medir`. */
 	private step = 'inicio, antes de Lumos'
 	private isPaused = false
 
 	constructor(
 		canvas: HTMLCanvasElement,
-		private portfolio: Portfolio,
+		/** Llega de la API: recién hace falta para armar los recuerdos. */
+		private content: Promise<Portfolio>,
+		private audio: AudioEngine,
 	) {
 		this.renderer = new THREE.WebGLRenderer({
 			canvas,
@@ -179,50 +186,55 @@ export class Experience {
 				this.sparks.material,
 			]),
 		])
-		await this.office.reflectRoom(
-			this.reflector,
-			this.quality.reflectionSize,
-		)
-		this.step = ''
+		// El primer dibujo es el más lento: se espera antes de mostrarlo.
+		this.frame(performance.now())
+		await gpuDone(this.renderer)
+		this.readyAt = performance.now()
 		this.renderer.setAnimationLoop((now) => this.frame(now))
+		// Lo demás se prepara de fondo, desde antes de Lumos.
+		void this.prepareRest()
 	}
 
 	/** Lumos: la luz revela la sala y las velas se encienden de a una. */
 	begin() {
-		this.audio.play('spell')
-		const timeline = gsap.timeline()
-		timeline
-			.to(magic.lumos, { value: 1, duration: 1.2 })
-			.to(magic.light, { value: 1, duration: 4.5 }, 0.9)
-			.to(magic.flame, { value: 1, duration: 4 }, 0.9)
-			.call(() => this.audio.play('fire'), undefined, 1.1)
+		gsap.timeline()
+			.to(magic.lumos, { value: 1, duration: 0.6 })
+			.to(magic.light, { value: 1, duration: 2.8 }, 0.2)
+			.to(magic.flame, { value: 1, duration: 2.6 }, 0.2)
+			.call(() => this.audio.play('fire'), undefined, 0.3)
+			.to(magic.lumos, { value: 0.35, duration: 1.6 }, 2.4)
+		this.sequence = gsap
+			.timeline()
 			.to(
 				this.rig.shot.position,
-				moveTo(HOME_SHOT.position, 4.8, 'power2.inOut'),
-				0.4,
+				moveTo(HOME_SHOT.position, 3.2, 'power2.out'),
+				0,
 			)
-			.to(this.rig.shot.target, moveTo(HOME_SHOT.target, 4.8), 0.4)
-			.to(magic.lumos, { value: 0.35, duration: 2 }, 4)
-		this.sequence = timeline
-		// Los recuerdos se arman en segundo plano, mientras se mira la sala.
-		void timeline.then(() => this.preloadMemories())
-		return timeline.then()
+			.to(this.rig.shot.target, moveTo(HOME_SHOT.target, 3.2), 0)
+		// Con la primera luz ya se puede elegir: la cámara llega sola.
+		return gsap.delayedCall(USABLE_AFTER, () => {}).then()
 	}
 
-	/** Entra al recuerdo y avisa cuando ya se puede recorrer. */
+	/**
+	 * Entra al recuerdo y avisa cuando ya se puede recorrer. La animación
+	 * arranca enseguida; si el recuerdo no llega a tiempo, espera ahí.
+	 */
 	async enterMemory(id: MemoryId) {
-		haste.value = true
-		const memory = await this.loadMemory(id).finally(() => {
-			haste.value = false
-		})
-		this.memory = memory
+		this.sequence?.kill()
 		this.progress = 0
 		this.officeStride = 0
 		this.openMemoryStop(null)
 
-		const { timeline, memoryMix } = diveIn(this.diveContext(memory), id)
+		const { timeline, memoryMix } = diveIn(this.diveContext(), id)
 		this.memoryMix = memoryMix
 		this.sequence = timeline
+		this.awaited = this.loadMemory(id)
+		void this.awaited.then((memory) => {
+			this.memory = memory
+			this.awaited = null
+			haste.value = false
+			timeline.play()
+		})
 		await timeline.then()
 		this.memoryMix = () => 0
 		this.office.pensieve.showMemory(null, 0)
@@ -231,15 +243,17 @@ export class Experience {
 	async leaveMemory() {
 		if (!this.memory) return
 		this.openMemoryStop(null)
-		const { timeline } = riseOut(this.diveContext(this.memory))
+		const { timeline } = riseOut(this.diveContext())
 		this.sequence = timeline
 		await timeline.then()
 		this.memory = null
-		await this.goHome()
+		// La cámara termina de acomodarse sola: ya se puede elegir otro.
+		void this.goHome()
 	}
 
 	/** Vuelve a la toma general del despacho. */
 	goHome() {
+		this.sequence?.kill()
 		this.sequence = gsap
 			.timeline()
 			.to(this.rig.shot.position, moveTo(HOME_SHOT.position, 1.8), 0)
@@ -251,6 +265,7 @@ export class Experience {
 
 	/** Se acerca a la percha, dejando lugar para el pergamino. */
 	approachOwl() {
+		this.sequence?.kill()
 		this.officeStride = 0
 		this.audio.play('owl')
 		const home = this.office.owlHome
@@ -532,9 +547,11 @@ export class Experience {
 
 	private async buildMemory(id: MemoryId) {
 		this.step = `armar ${id}`
+		// Las tapas y los estandartes se dibujan con esta letra.
+		await document.fonts.load('700 40px Cinzel')
 		const memory = await createMemory(
 			id,
-			this.portfolio,
+			await this.content,
 			this.forge,
 			this.environment,
 			this.quality,
@@ -568,23 +585,43 @@ export class Experience {
 		return memory
 	}
 
+	/** Los reflejos del despacho y los cuatro recuerdos, de a poco. */
+	private async prepareRest() {
+		this.loading++
+		this.step = 'reflejos del despacho'
+		await this.office.reflectRoom(
+			this.reflector,
+			this.quality.reflectionSize,
+		)
+		this.step = ''
+		this.loading--
+		await this.preloadMemories()
+	}
+
 	private async preloadMemories() {
 		await compileMaterials(this.renderer, this.post.smokeMaterials)
 		const ids: MemoryId[] = ['experience', 'projects', 'hobbies', 'about']
 		for (const id of ids) {
-			await new Promise((resolve) => setTimeout(resolve, 400))
+			// El que eligió la persona va primero.
+			await this.awaited
 			await this.loadMemory(id)
 		}
 	}
 
-	private diveContext(memory: MemoryWorld): DiveContext {
+	private diveContext(): DiveContext {
 		return {
 			office: this.office,
 			rig: this.rig,
 			post: this.post,
 			audio: this.audio,
 			reducedMotion: this.reducedMotion,
+			waitForMemory: (timeline) => {
+				if (this.memory) return
+				haste.value = true
+				timeline.pause()
+			},
 			showMemory: () => {
+				const memory = this.memory!
 				this.stage = memory
 				Object.assign(this.rig.shift, { x: 0, y: 0 })
 				const { position, target } = memory.exploreShot(0)
@@ -618,6 +655,7 @@ export class Experience {
 		return {
 			gpu: gpuNameOf(this.renderer),
 			quality: this.quality.name,
+			readyIn: this.readyAt / 1000,
 			size: `${width}x${height}`,
 			lowered: this.sacrifices.length,
 			activity: this.step || (this.memory ? 'recuerdo' : 'despacho'),

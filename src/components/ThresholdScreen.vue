@@ -2,7 +2,7 @@
 import { useJourney } from '../composables/use-journey'
 import { useLanguage } from '../composables/use-language'
 
-const { isReady, isMuted, portfolio, enterCastle, setMuted } = useJourney()
+const { isMuted, portfolio, enterCastle, setMuted } = useJourney()
 const { text, translate } = useLanguage()
 </script>
 
@@ -13,19 +13,13 @@ const { text, translate } = useLanguage()
 		<p class="threshold__invitation">{{ text.invitation }}</p>
 
 		<button
-			v-if="isReady"
 			class="button button--primary threshold__lumos"
 			type="button"
 			@click="enterCastle(!isMuted)"
 		>
 			{{ text.lumos }}
 		</button>
-		<p v-else class="threshold__loading" role="status">
-			{{ text.loading }}
-		</p>
-		<p class="threshold__hint" :class="{ 'is-visible': isReady }">
-			{{ text.lumosHint }}
-		</p>
+		<p class="threshold__hint">{{ text.lumosHint }}</p>
 		<label class="threshold__sound">
 			<input
 				type="checkbox"
@@ -39,7 +33,7 @@ const { text, translate } = useLanguage()
 
 <style scoped>
 .threshold {
-	position: absolute;
+	position: fixed;
 	inset: 0;
 	display: flex;
 	flex-direction: column;
@@ -95,21 +89,8 @@ const { text, translate } = useLanguage()
 	animation: lumos-pulse 3.2s ease-in-out infinite;
 }
 
-.threshold__loading {
-	height: 6.25rem;
-	font: italic 400 1.25rem / 6.25rem var(--font-old);
-	color: var(--silver-dim);
-	animation: loading-pulse 1.8s ease-in-out infinite;
-}
-
 .threshold__hint {
 	color: var(--silver-dim);
-	opacity: 0;
-	transition: opacity 0.6s;
-}
-
-.threshold__hint.is-visible {
-	opacity: 1;
 }
 
 .threshold__sound {
@@ -132,12 +113,6 @@ const { text, translate } = useLanguage()
 @keyframes lumos-pulse {
 	50% {
 		opacity: 1;
-	}
-}
-
-@keyframes loading-pulse {
-	50% {
-		opacity: 0.6;
 	}
 }
 </style>

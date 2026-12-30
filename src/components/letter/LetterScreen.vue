@@ -8,12 +8,12 @@ import SealedLetter from './SealedLetter.vue'
 const STAMP_TIME = 1500
 const TAKE_OFF_TIME = 2600
 
-const { dispatchOwl, experience } = useJourney()
+const { dispatchOwl, audio } = useJourney()
 const isSealing = ref(false)
 
 function sealLetter() {
 	isSealing.value = true
-	setTimeout(() => experience.value?.audio.play('seal'), STAMP_TIME)
+	setTimeout(() => audio.play('seal'), STAMP_TIME)
 	setTimeout(() => void dispatchOwl(), TAKE_OFF_TIME)
 }
 </script>

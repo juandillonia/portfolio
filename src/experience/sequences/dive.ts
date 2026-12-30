@@ -12,13 +12,19 @@ export interface DiveContext {
 	post: PostProcessing
 	audio: AudioEngine
 	reducedMotion: boolean
+	/** Pausa la animación si el recuerdo todavía se está armando. */
+	waitForMemory: (timeline: gsap.core.Timeline) => void
 	/** Cambia la escena visible en el momento en que la tapa la tinta. */
 	showMemory: () => void
 	showOffice: () => void
 }
 
 /** Velocidad general: con 1 la inmersión dura casi 13 segundos. */
-const PACE = 1.25
+const PACE = 1.6
+/** La segunda vez ya se conoce la escena: va más rápido. */
+const PACE_AGAIN = 2.4
+const RISE_PACE = 1.6
+let hasDived = false
 /** Cuánto suben los otros frascos para despejar el pensadero. */
 const MAKE_ROOM = 2.2
 
@@ -43,7 +49,8 @@ export function diveIn(context: DiveContext, id: MemoryId) {
 	const { pensieve, strand } = office
 	const pour = { head: 0, tail: 0, ink: 0, memory: 0 }
 	const { effects } = post
-	const timeline = gsap.timeline().timeScale(PACE)
+	const timeline = gsap.timeline().timeScale(hasDived ? PACE_AGAIN : PACE)
+	hasDived = true
 
 	timeline.eventCallback('onUpdate', () => {
 		strand.draw(vial.mouth, pensieve.surfaceCenter, pour.head, pour.tail)
@@ -57,11 +64,11 @@ export function diveIn(context: DiveContext, id: MemoryId) {
 		.call(() => audio.play('glass'))
 		.to(
 			vial.object.position,
-			{ x: 0, y: 2.15, z: 2.5, duration: 1.2, ease: 'power2.inOut' },
+			{ x: 0, y: 2.15, z: 2.5, duration: 1.2, ease: 'power2.out' },
 			0,
 		)
-		.to(rig.shot.position, moveTo(BY_THE_VIAL, 1.4), 0)
-		.to(rig.shot.target, moveTo([0, 2.2, 0], 1.4), 0)
+		.to(rig.shot.position, moveTo(BY_THE_VIAL, 1.4, 'power2.out'), 0)
+		.to(rig.shot.target, moveTo([0, 2.2, 0], 1.4, 'power2.out'), 0)
 		.to(rig.shift, { x: 0, y: 0, duration: 1 }, 0)
 		.to(stopper.rotation, { y: 7, duration: 0.65, ease: 'power1.in' }, 1.1)
 		.to(
@@ -112,6 +119,10 @@ export function diveIn(context: DiveContext, id: MemoryId) {
 
 	// 2. La tinta y el recuerdo en la superficie.
 	timeline
+		.addPause(5.5, () => {
+			timeline.play()
+			context.waitForMemory(timeline)
+		})
 		.call(() => pensieve.ripple(0.5, 0.5, 1), undefined, 5)
 		.to(pour, { ink: 1, duration: 0.3 }, 4.95)
 		.set(pensieve.fluid, { inkFade: 0.03 }, 4.95)
@@ -155,7 +166,7 @@ export function riseOut(context: DiveContext) {
 	if (context.reducedMotion) return fadeThroughInk(context, 'showOffice')
 
 	const { effects } = post
-	const timeline = gsap.timeline()
+	const timeline = gsap.timeline().timeScale(RISE_PACE)
 	timeline
 		.call(() => audio.play('rise'))
 		.to(rig, { parallax: 0, duration: 0.6 }, 0)
@@ -191,9 +202,13 @@ function fadeThroughInk(
 ) {
 	const { effects } = context.post
 	const memory = change === 'showMemory' ? 1 : 0
-	const timeline = gsap
-		.timeline()
+	const timeline = gsap.timeline()
+	timeline
 		.to(effects, { ink: 1, duration: 0.6 })
+		.addPause('>', () => {
+			timeline.play()
+			if (memory) context.waitForMemory(timeline)
+		})
 		.call(() => context[change]())
 		.set(effects, { memory })
 		.to(effects, { ink: 0, duration: 0.8 })

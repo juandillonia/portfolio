@@ -34,7 +34,7 @@ function measure(now: number) {
 
 function summarize(now: number) {
 	const perSecond = (frames.length * 1000) / (now - roundStart)
-	const { gpu, quality, size, lowered } = props.experience.describe()
+	const { gpu, quality, size, lowered, readyIn } = props.experience.describe()
 	const worst = stutters.toSorted((a, b) => b.time - a.time).slice(0, LISTED)
 	report.value = [
 		`${perSecond.toFixed(0)} cuadros por segundo`,
@@ -42,6 +42,7 @@ function summarize(now: number) {
 		...worst.map(
 			({ time, during }) => `  ${time.toFixed(0)} ms: ${during}`,
 		),
+		`despacho listo a los ${readyIn.toFixed(1)} s`,
 		`calidad ${quality}, ${size}, bajó ${lowered} veces`,
 		`ahora: ${activity}`,
 		gpu,

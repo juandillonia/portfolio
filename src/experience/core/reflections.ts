@@ -20,6 +20,8 @@ export async function captureReflections(
 	scene: THREE.Scene,
 	from: THREE.Vector3,
 	size: number,
+	/** Ajusta las luces del lugar, si ya se estaba mostrando a oscuras. */
+	relight = () => {},
 ): Promise<Reflections> {
 	const target = new THREE.WebGLCubeRenderTarget(size, {
 		type: THREE.HalfFloatType,
@@ -34,8 +36,12 @@ export async function captureReflections(
 	for (const [face, eye] of camera.children.entries()) {
 		// Las versiones chicas se calculan una vez, con las seis fotos listas.
 		target.texture.generateMipmaps = face === 5
-		photograph(renderer, scene, eye as THREE.PerspectiveCamera, () =>
-			renderer.setRenderTarget(target, face),
+		photograph(
+			renderer,
+			scene,
+			eye as THREE.PerspectiveCamera,
+			() => renderer.setRenderTarget(target, face),
+			relight,
 		)
 		await gpuDone(renderer)
 	}
@@ -51,14 +57,17 @@ function photograph(
 	scene: THREE.Scene,
 	camera: THREE.PerspectiveCamera,
 	aim: () => void,
+	relight: () => void,
 ) {
 	const { light, flame } = magic
 	const before = { light: light.value, flame: flame.value }
 	const previous = renderer.getRenderTarget()
 	light.value = flame.value = 1
+	relight()
 	aim()
 	renderer.render(scene, camera)
 	renderer.setRenderTarget(previous)
 	light.value = before.light
 	flame.value = before.flame
+	relight()
 }

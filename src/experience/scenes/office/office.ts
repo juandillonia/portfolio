@@ -142,6 +142,7 @@ export class Office implements Stage {
 			this.scene,
 			eye,
 			size,
+			() => this.dimmer.update(),
 		)
 		this.scene.environment = environment
 		this.pensieve.setSurroundings(cube)

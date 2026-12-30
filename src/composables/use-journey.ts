@@ -1,6 +1,7 @@
-import { computed, ref, shallowRef } from 'vue'
-import { LOCAL_CONTENT } from '../content/api'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { LOCAL_CONTENT, loadPortfolio } from '../content/api'
 import type { MemoryId } from '../content/types'
+import { AudioEngine } from '../experience/audio/audio-engine'
 import type { Experience } from '../experience/experience'
 import type { SpellId } from '../experience/spells/spells'
 import { findPage } from '../seo/pages'
@@ -31,14 +32,35 @@ const steps = ref(0)
 const isBookOpen = ref(false)
 /** El sonido viene marcado; recién suena después del primer clic. */
 const isMuted = ref(false)
+/** El despacho ya se puede ver. */
 const isReady = ref(false)
+/** El sonido arranca con el primer clic, aunque falte cargar el 3D. */
+const audio = new AudioEngine()
 const experience = shallowRef<Experience | null>(null)
 const loaded = shallowRef(LOCAL_CONTENT)
+/** El contenido de la API, o la copia local si no contesta. */
+const content = loadPortfolio().then((result) => {
+	loaded.value = result
+	return result.portfolio
+})
 
 /** Lo que pidió la dirección con la que se abrió el sitio. */
 let destination = location.pathname
 
 const { language } = useLanguage()
+/** La voz de los hechizos habla el idioma del sitio. */
+watch(language, (value) => audio.setLanguage(value), { immediate: true })
+
+/** Espera a que el despacho esté listo. */
+function whenReady() {
+	return new Promise<void>((resolve) => {
+		if (isReady.value) return resolve()
+		const stop = watch(isReady, () => {
+			stop()
+			resolve()
+		})
+	})
+}
 
 /** Estado y acciones de todo el recorrido. */
 export function useJourney() {
@@ -56,8 +78,11 @@ export function useJourney() {
 	})
 
 	async function enterCastle(withSound: boolean) {
+		if (place.value !== 'threshold') return
 		setMuted(!withSound)
+		audio.play('spell')
 		place.value = 'traveling'
+		await whenReady()
 		await experience.value!.begin()
 		place.value = 'office'
 		await followDestination()
@@ -163,7 +188,7 @@ export function useJourney() {
 
 	function setMuted(muted: boolean) {
 		isMuted.value = muted
-		experience.value?.audio.setMuted(muted)
+		audio.setMuted(muted)
 	}
 
 	function openScroll() {
@@ -221,6 +246,8 @@ export function useJourney() {
 		isReady,
 		experience,
 		loaded,
+		content,
+		audio,
 		portfolio,
 		enterCastle,
 		enterMemory,
