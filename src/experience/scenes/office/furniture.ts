@@ -1,10 +1,13 @@
 import * as THREE from 'three'
 import { makeLevitable } from '../../core/levitation'
 import type { MaterialForge } from '../../core/materials'
+import { mergeStatic } from '../../core/static-scene'
 import { createRandom } from '../../core/random'
 import { Candles, type CandleSpot } from '../../objects/candles'
-import { createShelvedBooks } from '../../objects/books'
+import { createShelvedBooks, type Shelf } from '../../objects/books'
+import { turn, turnSmooth } from '../../objects/lathe'
 import { createRuneTexture } from '../../objects/runes'
+import { createWritingSet, SilverInstrument } from './instruments'
 
 const GOLD = new THREE.MeshStandardMaterial({
 	color: 0xc79a4b,
@@ -39,30 +42,48 @@ export class Armillary {
 
 	constructor() {
 		for (let i = 0; i < 5; i++) {
-			const ring = new THREE.Mesh(
-				new THREE.TorusGeometry(0.46 - i * 0.065, 0.011, 8, 72),
-				GOLD,
-			)
+			const ring = new THREE.Mesh(createFlatRing(0.46 - i * 0.065), GOLD)
 			ring.rotation.set(i * 0.7, i * 0.4, 0)
-			ring.castShadow = true
 			this.rings.push(ring)
 			this.object.add(ring)
 		}
 		const sun = new THREE.Mesh(
-			new THREE.SphereGeometry(0.085, 24, 16),
+			new THREE.SphereGeometry(0.085, 32, 20),
 			GOLD,
 		)
 		const axis = new THREE.Mesh(
-			new THREE.CylinderGeometry(0.007, 0.007, 1.1, 8),
+			new THREE.CylinderGeometry(0.006, 0.006, 1.12, 8),
 			GOLD,
 		)
 		axis.rotation.z = 0.41
-		const stem = new THREE.Mesh(
-			new THREE.CylinderGeometry(0.018, 0.09, 0.4, 14),
+		const horizon = new THREE.Mesh(createFlatRing(0.52), GOLD)
+		horizon.rotation.x = Math.PI / 2
+		// Medio aro que sostiene la esfera sobre el pie torneado.
+		const cradle = new THREE.Mesh(
+			new THREE.TorusGeometry(0.52, 0.012, 8, 40, Math.PI),
 			GOLD,
 		)
-		stem.position.y = -0.62
-		this.object.add(sun, axis, stem)
+		cradle.rotation.z = Math.PI
+		const stand = new THREE.Mesh(
+			turn(
+				[
+					[0, -0.82],
+					[0.17, -0.82],
+					[0.18, -0.79],
+					[0.09, -0.765],
+					[0.045, -0.74],
+					[0.03, -0.69],
+					[0.05, -0.655],
+					[0.022, -0.62],
+					[0.018, -0.56],
+					[0.04, -0.53],
+					[0, -0.51],
+				],
+				32,
+			),
+			GOLD,
+		)
+		this.object.add(sun, axis, horizon, cradle, stand)
 	}
 
 	update(dt: number) {
@@ -71,6 +92,20 @@ export class Armillary {
 			ring.rotation.y += dt * (0.08 + index * 0.03)
 		})
 	}
+}
+
+/** Aro chato, como los de los instrumentos antiguos. */
+function createFlatRing(radius: number) {
+	const width = 0.012
+	const thickness = 0.005
+	const profile = [
+		[radius - thickness, -width],
+		[radius + thickness, -width],
+		[radius + thickness, width],
+		[radius - thickness, width],
+		[radius - thickness, -width],
+	] as const
+	return turn(profile, 96)
 }
 
 /** Escritorio con velas, libros apilados y la esfera armilar. */
@@ -87,20 +122,17 @@ export function createDesk(forge: MaterialForge) {
 			desk.add(createTurnedLeg(wood, x, z))
 		}
 	}
-	desk.traverse((node) => {
-		node.castShadow = true
-		node.receiveShadow = true
-	})
+	mergeStatic(desk)
 
 	const armillary = new Armillary()
-	armillary.object.position.set(0.32, 1.8, 0)
+	armillary.object.position.set(0.42, 1.8, -0.05)
 	makeLevitable(armillary.object, 0.45)
 
 	const books = createShelvedBooks(
-		[{ matrix: new THREE.Matrix4(), width: 0.5, height: 0.32 }],
+		[{ matrix: new THREE.Matrix4(), width: 0.42, height: 0.32 }],
 		21,
 	)
-	books.position.set(-0.42, 0.99, -0.15)
+	books.position.set(-0.55, 0.99, -0.22)
 	makeLevitable(books, 0.7)
 
 	const candles = new Candles(
@@ -114,8 +146,14 @@ export function createDesk(forge: MaterialForge) {
 			seed: seed!,
 		})),
 	)
-	desk.add(armillary.object, books, candles.group)
-	return { desk, armillary }
+	const instrument = new SilverInstrument()
+	instrument.object.position.set(-0.12, 0.985, -0.2)
+	makeLevitable(instrument.object, 0.6)
+	const writing = createWritingSet()
+	writing.position.set(-0.2, 0.988, 0.16)
+	writing.rotation.y = 0.25
+	desk.add(armillary.object, books, candles.group, instrument.object, writing)
+	return { desk, armillary, instrument }
 }
 
 /** Percha de bronce donde espera la lechuza. */
@@ -138,39 +176,73 @@ export function createPerch() {
 	}
 	const tray = add(new THREE.TorusGeometry(0.2, 0.012, 8, 40), 1.22)
 	tray.rotation.x = Math.PI / 2
-	return perch
+	return mergeStatic(perch)
 }
 
-/** Frasquitos con recuerdos ajenos que brillan al pie de la sala. */
-export function createSmallVials() {
+/** Frascos con recuerdos ajenos, en fila sobre los estantes. */
+export function createShelvedVials(shelves: Shelf[]) {
 	const random = createRandom(5)
-	const count = 46
-	const glass = new THREE.MeshStandardMaterial({
-		color: 0x9fc4dd,
-		emissive: 0x6fb0ff,
-		emissiveIntensity: 0.9,
-		roughness: 0.15,
-		transparent: true,
-		opacity: 0.75,
-	})
-	const vials = new THREE.InstancedMesh(
-		new THREE.CapsuleGeometry(0.022, 0.07, 4, 10),
-		glass,
-		count,
-	)
 	const slot = new THREE.Object3D()
-	for (let i = 0; i < count; i++) {
-		// Dos hileras en semicírculo, apoyadas en el primer escalón.
-		const angle = Math.PI * (0.08 + 0.84 * random())
-		const distance = 1.92 + (i % 2) * 0.22 + random() * 0.06
-		slot.position.set(
-			Math.cos(angle) * distance,
-			0.2,
-			-Math.sin(angle) * distance,
+	const matrices: THREE.Matrix4[] = []
+	for (const { matrix, width, height } of shelves) {
+		for (let x = -width / 2 + 0.08; x < width / 2; x += 0.105) {
+			if (random() < 0.12) continue
+			const size = height * (0.55 + random() * 0.3)
+			slot.position.set(x + random() * 0.02, 0, random() * 0.05)
+			slot.rotation.y = random() * 6
+			slot.scale.set(size * 0.85, size, size * 0.85)
+			slot.updateMatrix()
+			matrices.push(slot.matrix.clone().premultiply(matrix))
+		}
+	}
+	const glass = new THREE.MeshStandardMaterial({
+		color: 0x9db4c0,
+		roughness: 0.06,
+		transparent: true,
+		opacity: 0.32,
+		depthWrite: false,
+	})
+	const memory = new THREE.MeshStandardMaterial({
+		color: 0x0c1218,
+		emissive: 0x9fc8ea,
+		emissiveIntensity: 0.55,
+	})
+	const cork = new THREE.MeshStandardMaterial({
+		color: 0x6d4a28,
+		roughness: 1,
+	})
+	const outline = [
+		[0, 0],
+		[0.15, 0.005],
+		[0.17, 0.06],
+		[0.16, 0.5],
+		[0.07, 0.68],
+		[0.06, 0.88],
+		[0.09, 0.9],
+	] as const
+	const inside = [
+		[0, 0.03],
+		[0.12, 0.03],
+		[0.13, 0.32],
+		[0.05, 0.42],
+		[0, 0.4],
+	] as const
+	const plug = new THREE.CylinderGeometry(0.07, 0.055, 0.16, 8)
+	plug.translate(0, 0.94, 0)
+
+	const vials = new THREE.Group()
+	for (const [geometry, material] of [
+		[turnSmooth(inside, 10, 3), memory],
+		[plug, cork],
+		[turnSmooth(outline, 12, 3), glass],
+	] as const) {
+		const mesh = new THREE.InstancedMesh(
+			geometry,
+			material,
+			matrices.length,
 		)
-		slot.scale.setScalar(0.8 + random() * 0.6)
-		slot.updateMatrix()
-		vials.setMatrixAt(i, slot.matrix)
+		matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix))
+		vials.add(mesh)
 	}
 	return vials
 }

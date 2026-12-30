@@ -37,7 +37,11 @@ const TOUCH_REACH = 1.05
 /** Etiquetas más lejanas que esto no se muestran. */
 const LABEL_DISTANCE = 13
 /** Si un cuadro tarda más que esto (ms), se baja la resolución. */
-const SLOW_FRAME = 26
+const SLOW_FRAME = 21
+/** Duración a la que se apunta: 60 cuadros por segundo. */
+const GOOD_FRAME = 16
+const FRAMES_TO_JUDGE = 24
+const MIN_PIXEL_RATIO = 0.6
 
 /**
  * Fachada de todo lo 3D. La interfaz (Vue) solo habla con esta clase:
@@ -131,6 +135,7 @@ export class Experience {
 		this.resize()
 		// Sin un modelo se puede seguir: la visita no debe trabarse.
 		await this.office.loadOwl().catch(console.warn)
+		this.office.reflectRoom(this.quality.reflectionSize)
 		await this.renderer.compileAsync(this.office.scene, this.rig.camera)
 		this.renderer.setAnimationLoop((now) => this.frame(now))
 	}
@@ -313,7 +318,16 @@ export class Experience {
 		}
 		this.post.touch.z += dt
 		this.stage.update(dt)
+		this.post.setGrade(this.stage.grade)
+		this.post.focus = this.focusDistance(dt)
 		this.post.render(this.stage.scene, this.rig.camera)
+	}
+
+	/** El foco sigue a lo que mira la cámara, con la demora de un lente. */
+	private focusDistance(dt: number) {
+		const { position, target } = this.rig.shot
+		const wanted = Math.max(position.distanceTo(target), 0.4)
+		return THREE.MathUtils.damp(this.post.focus, wanted, 5, dt)
 	}
 
 	private placeCamera(dt: number) {
@@ -492,15 +506,21 @@ export class Experience {
 
 	/** Si el dispositivo no llega, resigna nitidez antes que fluidez. */
 	private adaptResolution(elapsed: number) {
-		if (elapsed > 200) return
+		// Un salto suelto (cambiar de pestaña, cargar) no dice nada.
+		if (elapsed > 1000) return
 		this.frameCosts.push(elapsed)
-		if (this.frameCosts.length < 90) return
-		const total = this.frameCosts.reduce((sum, cost) => sum + cost, 0)
-		const average = total / this.frameCosts.length
+		if (this.frameCosts.length < FRAMES_TO_JUDGE) return
+		const middle = FRAMES_TO_JUDGE >> 1
+		const typical = this.frameCosts.sort((a, b) => a - b)[middle]!
 		this.frameCosts.length = 0
-		if (average > SLOW_FRAME && this.pixelRatio > 0.65) {
-			this.pixelRatio = Math.max(0.65, this.pixelRatio * 0.82)
-			this.resize()
-		}
+		if (typical <= SLOW_FRAME || this.pixelRatio <= MIN_PIXEL_RATIO) return
+
+		// El costo va con la cantidad de píxeles: ancho por alto.
+		const ideal = Math.sqrt(GOOD_FRAME / typical)
+		this.pixelRatio = Math.max(
+			MIN_PIXEL_RATIO,
+			this.pixelRatio * THREE.MathUtils.clamp(ideal, 0.6, 0.9),
+		)
+		this.resize()
 	}
 }

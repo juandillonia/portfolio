@@ -9,10 +9,64 @@ export function createFireLight(
 	intensity: number,
 	distance = 12,
 ) {
-	const light = new THREE.PointLight(0xff9a4a, intensity, distance, 1.7)
+	const light = new THREE.PointLight(0xffb06a, intensity, distance, 1.7)
 	light.position.set(x, y, z)
 	light.userData.isFire = true
 	return light
+}
+
+interface KeyLightOptions {
+	from: [number, number, number]
+	to: [number, number, number]
+	color: number
+	intensity: number
+	/** Apertura del cono, en radianes. */
+	angle?: number
+	shadowSize: number
+	isFire?: boolean
+}
+
+/** Luz principal de una escena: la que dibuja las sombras. */
+export function createKeyLight(options: KeyLightOptions) {
+	const { from, to, color, intensity, angle = 0.9, shadowSize } = options
+	const light = new THREE.SpotLight(color, intensity, 40, angle, 0.7, 1.4)
+	light.position.set(...from)
+	light.target.position.set(...to)
+	light.userData.isFire = options.isFire ?? false
+	light.castShadow = true
+	light.shadow.mapSize.setScalar(shadowSize)
+	light.shadow.camera.near = 0.4
+	light.shadow.camera.far = 30
+	light.shadow.bias = -0.0004
+	light.shadow.normalBias = 0.025
+	light.shadow.radius = 5
+	light.shadow.autoUpdate = false
+	light.shadow.needsUpdate = true
+	return light
+}
+
+/**
+ * Vuelve a dibujar las sombras de una escena. Casi nada se mueve, así que
+ * se hace solo cuando hace falta en vez de en cada cuadro.
+ */
+export function refreshShadows(scene: THREE.Scene) {
+	scene.traverse((object) => {
+		const light = object as THREE.SpotLight
+		if (light.isSpotLight) light.shadow.needsUpdate = true
+	})
+}
+
+/** Todo lo sólido proyecta y recibe sombra. */
+export function enableShadows(scene: THREE.Object3D) {
+	scene.traverse((object) => {
+		const mesh = object as THREE.Mesh
+		if (!mesh.isMesh) return
+		const material = mesh.material as THREE.Material
+		if (material instanceof THREE.ShaderMaterial) return
+		if (material.transparent) return
+		mesh.castShadow = true
+		mesh.receiveShadow = true
+	})
 }
 
 /**

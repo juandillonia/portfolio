@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { HALL_GRADE } from '../../core/grade'
 import { createFireLight, LightDimmer } from '../../core/lights'
 import { magic } from '../../core/magic'
 import type { MaterialForge } from '../../core/materials'
@@ -28,6 +29,7 @@ const VIEW_DISTANCE = 5.4
 
 /** Recuerdo de la experiencia laboral: un estandarte por cada trabajo. */
 export class GreatHall implements MemoryWorld {
+	readonly grade = HALL_GRADE
 	readonly scene = new THREE.Scene()
 	readonly hotspots: THREE.Vector3[]
 

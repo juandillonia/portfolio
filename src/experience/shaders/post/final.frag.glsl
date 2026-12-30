@@ -1,9 +1,10 @@
 // Último paso de la imagen: inmersión en tinta, clima de recuerdo y color.
 varying vec2 vUv;
-uniform sampler2D tDiffuse;
+// `tVeil` y `tInk` son humo ya calculado en chico. Ver `veil` e `ink`.
+uniform sampler2D tDiffuse, tVeil, tInk;
 uniform float time, aspect;
-// Cuánta tinta cubre la pantalla (0 a 1) y cuánto se cayó dentro de ella.
-uniform float ink, fall;
+// Cuánta tinta cubre la pantalla (0 a 1).
+uniform float ink;
 // Distorsión al atravesar la superficie del líquido.
 uniform float plunge;
 // Clima de recuerdo: bordes de humo y colores fríos.
@@ -14,47 +15,27 @@ uniform vec3 touch;
 // Destello de hechizo.
 uniform vec4 flash;
 
-vec3 aces(vec3 x) {
-	return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.);
-}
+// Colorimetría de la escena: tinte de sombras y luces, saturación y brillo.
+uniform vec3 shadowTint, lightTint;
+uniform float saturation, exposure;
 
-// Densidad de la tinta en un punto del espacio: humo plegado sobre sí mismo.
-float smoke(vec3 p) {
-	vec3 q = p + 1.6 * vec3(fbm3(p * .7 + 3.1), fbm3(p * .7 + 7.7), 0.);
-	return fbm3(q * 1.15);
-}
-
-// Caída libre por el recuerdo: se marcha hacia adelante juntando humo.
-vec4 inkWorld(vec2 p) {
-	vec3 dir = normalize(vec3(p, 1.25));
-	float spin = fall * .22;
-	mat2 turn = mat2(cos(spin), -sin(spin), sin(spin), cos(spin));
-	dir.xy = turn * dir.xy;
-	vec3 color = vec3(0.);
-	float clear = 1.;
-	float jitter = hash21(gl_FragCoord.xy + time);
-	for (int i = 0; i < SMOKE_STEPS; i++) {
-		float depth =
-		    .35 + (float(i) + jitter * .8) * (6.5 / float(SMOKE_STEPS));
-		vec3 at = dir * depth;
-		float around = length(at.xy);
-		vec3 s = vec3(at.xy * 1.1, at.z * .55 + fall * 1.6);
-		float d = smoke(s);
-		float density =
-		    smoothstep(.44, .74, d + .16 * smoothstep(.2, 2.2, around) - .06);
-		// Filamentos de plata en los pliegues del humo.
-		float thread =
-		    pow(1. - abs(d * 2. - 1.02), 30.) * smoothstep(.1, .8, around);
-		float below = exp(-around * 1.1);
-		vec3 lit =
-		    mix(vec3(.002, .006, .009), vec3(.028, .062, .075), below * .9);
-		lit += vec3(.55, .78, .95) * thread * .55;
-		float a = density * 11. / float(SMOKE_STEPS);
-		color += clear * lit * min(a + thread * .22, 1.);
-		clear *= 1. - min(a, 1.);
-	}
-	color += clear * vec3(.07, .15, .19) * exp(-length(p) * 3.);
-	return vec4(color, 1.);
+// AgX: la curva de color que imita la película de cine. Las luces fuertes se
+// aclaran en vez de quemarse en naranja.
+vec3 film(vec3 color) {
+	const mat3 toFilm = mat3(.8424, .0423, .0424, .0784, .8785, .0784, .0792,
+	                         .0792, .8791);
+	const mat3 fromFilm = mat3(1.1969, -.0529, -.0530, -.0980, 1.1519, -.0980,
+	                           -.0990, -.0990, 1.1511);
+	vec3 x = log2(max(toFilm * color, 1e-6));
+	x = clamp((x + 12.47) / 16.5, 0., 1.);
+	vec3 x2 = x * x, x4 = x2 * x2;
+	x = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x +
+	    .4298 * x2 + .1191 * x - .00232;
+	x = pow(max(x, 0.), vec3(1.32));
+	float gray = dot(x, vec3(.2126, .7152, .0722));
+	x *= mix(shadowTint, lightTint, smoothstep(.04, .6, gray));
+	x = mix(vec3(gray), x, saturation);
+	return clamp(fromFilm * x, 0., 1.);
 }
 
 void main() {
@@ -69,8 +50,8 @@ void main() {
 	      .09 * plunge;
 
 	// Los bordes de un recuerdo nunca terminan de formarse.
-	float mist = fbm(p * 2.2 + vec2(time * .05, -time * .07));
-	float curl = fbm(p * 3.1 + 2.4 * mist + vec2(-time * .04, time * .06));
+	vec3 veil = texture2D(tVeil, vUv).rgb;
+	float mist = veil.r, curl = veil.g;
 	float edge = smoothstep(.40, .95, r + (mist - .5) * .6) * memory;
 	float nearWand = length((vUv - wand) * vec2(aspect, 1.));
 	edge *= 1. - .8 * exp(-nearWand * nearWand * 14.);
@@ -80,7 +61,7 @@ void main() {
 	float spread = length(fromTouch) - touch.z * .75;
 	float wave = exp(-spread * spread * 90.) * exp(-touch.z * 2.2) * memory;
 	uv += normalize(fromTouch + 1e-4) * sin(spread * 40.) * wave * .03;
-	uv += (vec2(mist, fbm(p * 2.2 + 9. - time * .06)) - .5) * .06 * edge;
+	uv += (veil.rb - .5) * .06 * edge;
 
 	vec2 fringe = (uv - .5) * (.0016 + .012 * plunge + .003 * edge);
 	vec3 color =
@@ -99,21 +80,19 @@ void main() {
 
 	if (ink > .001) {
 		// La tinta entra y se retira como tentáculos, no como un fundido.
-		float n = fbm(p * 3. + vec2(0., time * .15) + fbm(p * 5. - time * .1));
+		vec4 world = texture2D(tInk, vUv);
+		float n = world.a;
 		float reach =
 		    ink * 1.9 - .35 + (n - .5) * 1.1 - (.8 - r) * .35 * (1. - ink);
 		float cover = smoothstep(.0, .42, reach);
 		float rim = smoothstep(0., .2, reach) * smoothstep(.5, .2, reach);
-		vec3 world = inkWorld(p).rgb;
-		color = mix(color, world, cover) +
+		color = mix(color, world.rgb, cover) +
 		        vec3(.35, .6, .8) * rim * .10 * (1. - ink * .5);
 	}
 
 	color += flash.rgb * flash.a * (1.1 - r * .7);
 	color *= 1. - .42 * smoothstep(.35, 1.15, r);
-	color = aces(color * 1.12);
-	color = mix(color * 12.92, 1.055 * pow(color, vec3(1. / 2.4)) - .055,
-	            step(.0031308, color));
-	color += (hash21(gl_FragCoord.xy + fract(time) * 91.) - .5) * .022;
+	color = film(color * exposure);
+	color += (hash21(gl_FragCoord.xy + fract(time) * 91.) - .5) * .028;
 	gl_FragColor = vec4(color, 1.);
 }

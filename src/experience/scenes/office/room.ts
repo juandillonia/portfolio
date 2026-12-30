@@ -3,6 +3,8 @@ import type { MaterialForge } from '../../core/materials'
 import { createLightShaft } from '../../objects/atmosphere'
 import { createShelvedBooks, type Shelf } from '../../objects/books'
 import { createArchFrame, createTube, createWindow } from '../../objects/gothic'
+import { turn } from '../../objects/lathe'
+import { createPortrait } from './portraits'
 
 export const ROOM_RADIUS = 6.6
 const WALL_HEIGHT = 6.2
@@ -10,6 +12,8 @@ const VAULT_HEIGHT = 9.4
 /** La sala es un polígono de doce paños; el 0 está frente a la cámara. */
 const BAYS = 12
 const MAIN_WINDOW_BAY = 0
+/** A los lados del ventanal se guardan los frascos con recuerdos. */
+const VIAL_BAYS = [1, 11]
 const SMALL_WINDOW_BAYS = [2, 10]
 
 /** Arquitectura del despacho: piso, muros, bóveda, ventanas y bibliotecas. */
@@ -20,17 +24,23 @@ export function buildRoom(forge: MaterialForge) {
 	const mainWindow = buildMainWindow(forge)
 	room.add(mainWindow.group)
 
-	const shelves: Shelf[] = []
+	const bookShelves: Shelf[] = []
+	const vialShelves: Shelf[] = []
 	for (let bay = 0; bay < BAYS; bay++) {
 		if (bay === MAIN_WINDOW_BAY) continue
 		if (SMALL_WINDOW_BAYS.includes(bay)) {
 			room.add(buildSmallWindow(forge, bay))
 		} else {
-			room.add(buildBookcase(forge, bay, shelves))
+			const hasVials = VIAL_BAYS.includes(bay)
+			const vials = hasVials ? vialShelves : bookShelves
+			room.add(
+				buildBookcase(forge, bay, bookShelves, vials),
+				buildPortraits(bay),
+			)
 		}
 	}
-	room.add(createShelvedBooks(shelves))
-	return { room, windowMaterial: mainWindow.material }
+	room.add(createShelvedBooks(bookShelves))
+	return { room, vialShelves, windowMaterial: mainWindow.material }
 }
 
 /** Orienta un objeto contra el muro de un paño, mirando al centro. */
@@ -189,12 +199,55 @@ function buildSmallWindow(forge: MaterialForge, bay: number) {
 	return group
 }
 
-/** Biblioteca de madera que remata en arco. Suma sus estantes a la lista. */
-function buildBookcase(forge: MaterialForge, bay: number, shelves: Shelf[]) {
+/** Retratos de distintos tamaños, colgados arriba de la biblioteca. */
+function buildPortraits(bay: number) {
+	const group = new THREE.Group()
+	const layout = [
+		[-0.82, 3.98, 0.62, 0.8],
+		[0, 4.16, 0.74, 1],
+		[0.84, 3.94, 0.62, 0.76],
+		[-0.6, 5.1, 0.66, 0.72],
+		[0.52, 5.2, 0.8, 0.86],
+	] as const
+	layout.forEach(([x, y, width, height], index) => {
+		const portrait = createPortrait(width, height, bay * 5 + index)
+		portrait.position.set(x, y, 0.06)
+		group.add(portrait)
+	})
+	placeInBay(group, bay, 0.1)
+	return group
+}
+
+/** Columnita torneada que divide el frente de la biblioteca. */
+function createPostGeometry(height: number) {
+	return turn(
+		[
+			[0.05, 0],
+			[0.05, 0.1],
+			[0.028, 0.13],
+			[0.036, 0.17],
+			[0.026, 0.21],
+			[0.024, height - 0.2],
+			[0.036, height - 0.16],
+			[0.028, height - 0.12],
+			[0.05, height - 0.08],
+			[0.05, height],
+		],
+		14,
+	)
+}
+
+/** Biblioteca de madera con cornisa. Suma sus estantes a las listas. */
+function buildBookcase(
+	forge: MaterialForge,
+	bay: number,
+	books: Shelf[],
+	vials: Shelf[],
+) {
 	const width = 2.5
-	const height = 4.6
+	const height = 3
 	const depth = 0.42
-	const rows = 8
+	const rows = 6
 	const wood = forge.create('wood', 1, 2)
 	const group = new THREE.Group()
 
@@ -208,7 +261,14 @@ function buildBookcase(forge: MaterialForge, bay: number, shelves: Shelf[]) {
 	addBoard([width, height, 0.04], [0, height / 2, 0.02])
 	addBoard([0.1, height, depth], [-width / 2, height / 2, depth / 2])
 	addBoard([0.1, height, depth], [width / 2, height / 2, depth / 2])
-	addBoard([width + 0.24, 0.14, depth + 0.1], [0, height, depth / 2])
+	addBoard([width + 0.14, 0.08, depth + 0.06], [0, height - 0.02, depth / 2])
+	addBoard([width + 0.24, 0.07, depth + 0.12], [0, height + 0.05, depth / 2])
+	addBoard([width + 0.32, 0.045, depth + 0.18], [0, height + 0.1, depth / 2])
+	for (const x of [-width / 2, 0, width / 2]) {
+		const post = new THREE.Mesh(createPostGeometry(height - 0.2), wood)
+		post.position.set(x, 0.16, depth + 0.01)
+		group.add(post)
+	}
 	addBoard([width + 0.16, 0.22, depth + 0.06], [0, 0.11, depth / 2])
 
 	placeInBay(group, bay, 0.12)
@@ -219,7 +279,9 @@ function buildBookcase(forge: MaterialForge, bay: number, shelves: Shelf[]) {
 		const y = 0.24 + row * spacing
 		addBoard([width - 0.08, 0.035, depth - 0.04], [0, y, depth / 2])
 		const local = new THREE.Matrix4().makeTranslation(0, y + 0.02, 0.26)
-		shelves.push({
+		// Los recuerdos van a la altura de los ojos.
+		const target = row === 2 || row === 3 ? vials : books
+		target.push({
 			matrix: local.premultiply(group.matrixWorld),
 			width: width - 0.14,
 			height: spacing - 0.05,

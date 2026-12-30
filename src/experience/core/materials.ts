@@ -42,6 +42,7 @@ interface BakedMaps {
  */
 export class MaterialForge {
 	private baked = new Map<MaterialName, BakedMaps>()
+	private created = new Map<string, THREE.MeshStandardMaterial>()
 
 	constructor(
 		private renderer: THREE.WebGLRenderer,
@@ -55,13 +56,18 @@ export class MaterialForge {
 		repeatY = 1,
 		extra: THREE.MeshStandardMaterialParameters = {},
 	) {
+		// Con el mismo material, las mallas se pueden fundir en una.
+		const key = JSON.stringify([name, repeatX, repeatY, extra])
+		const existing = this.created.get(key)
+		if (existing) return existing
+
 		const maps = this.bake(name)
 		const repeated = (texture: THREE.Texture) => {
 			const copy = texture.clone()
 			copy.repeat.set(repeatX, repeatY)
 			return copy
 		}
-		return new THREE.MeshStandardMaterial({
+		const material = new THREE.MeshStandardMaterial({
 			map: repeated(maps.color),
 			normalMap: repeated(maps.normal),
 			roughnessMap: repeated(maps.rough),
@@ -69,6 +75,8 @@ export class MaterialForge {
 			metalness: 0,
 			...extra,
 		})
+		this.created.set(key, material)
+		return material
 	}
 
 	private bake(name: MaterialName): BakedMaps {

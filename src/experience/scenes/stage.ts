@@ -1,8 +1,11 @@
 import type { PerspectiveCamera, Ray, Scene, Vector3 } from 'three'
 import type { Shot } from '../core/camera-rig'
+import type { Grade } from '../core/grade'
 
 /** Todo lugar que se puede mostrar en pantalla. */
 export interface Stage {
+	/** Corrección de color, propia de cada lugar. */
+	readonly grade: Grade
 	readonly scene: Scene
 	update(dt: number): void
 }

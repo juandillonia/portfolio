@@ -18,13 +18,14 @@ export interface DiveContext {
 }
 
 /** Tomas de cámara de la inmersión. */
+const BY_THE_VIAL = [0, 2.3, 4.05] as const
 const ABOVE_BASIN = [0, 3.35, 1.75] as const
 const OVER_LIQUID = [0, 2.55, 0.16] as const
 const AT_SURFACE = [0, 1.54, 0.03] as const
 
 /**
  * Entrar a un recuerdo, como en el pensadero:
- * 1. el frasco vuela y vuelca su hebra de plata;
+ * 1. el frasco se acerca, salta el tapón y vuelca su hebra de plata;
  * 2. la tinta se abre en el líquido y deja ver el recuerdo;
  * 3. la cámara se asoma, atraviesa la superficie y cae entre el humo;
  * 4. el recuerdo se arma alrededor.
@@ -44,66 +45,90 @@ export function diveIn(context: DiveContext, id: MemoryId) {
 		if (pour.ink > 0) pensieve.addInk(pour.ink)
 	})
 
-	// 1. El frasco.
+	// 1. El frasco: se acerca a la cámara, se destapa y se vuelca.
+	const { stopper } = vial
+	const sealed = stopper.position.y
 	timeline
 		.call(() => audio.play('glass'))
 		.to(
 			vial.object.position,
-			{ x: 0.36, y: 2.42, z: 0, duration: 1.3, ease: 'power2.inOut' },
+			{ x: 0, y: 2.15, z: 2.5, duration: 1.2, ease: 'power2.inOut' },
 			0,
 		)
-		.to(rig.shot.position, moveTo(ABOVE_BASIN, 2.6), 0.2)
-		.to(rig.shot.target, moveTo([0, 1.5, 0], 2), 0.2)
+		.to(rig.shot.position, moveTo(BY_THE_VIAL, 1.4), 0)
+		.to(rig.shot.target, moveTo([0, 2.2, 0], 1.4), 0)
 		.to(rig.shift, { x: 0, y: 0, duration: 1 }, 0)
+		.to(stopper.rotation, { y: 7, duration: 0.65, ease: 'power1.in' }, 1.1)
 		.to(
-			vial.cork.position,
-			{ y: 0.5, x: 0.16, duration: 0.5, ease: 'power3.out' },
-			1.05,
+			stopper.position,
+			{ y: sealed + 0.02, duration: 0.6, ease: 'power1.in' },
+			1.15,
 		)
-		.set(vial.cork, { visible: false }, 1.55)
+		.call(
+			() => {
+				vial.open()
+				audio.play('pop')
+			},
+			undefined,
+			1.75,
+		)
+		.to(
+			stopper.position,
+			{ y: sealed + 0.62, x: 0.3, duration: 0.8, ease: 'power3.out' },
+			1.75,
+		)
+		.to(stopper.rotation, { z: 9, x: 5, duration: 0.8 }, 1.75)
+		.set(stopper, { visible: false }, 2.55)
+		.to(
+			vial.object.position,
+			{ x: 0.42, y: 2.42, z: 0, duration: 1.1, ease: 'power2.inOut' },
+			2.6,
+		)
+		.to(rig.shot.position, moveTo(ABOVE_BASIN, 1.9), 2.6)
+		.to(rig.shot.target, moveTo([0, 1.5, 0], 1.7), 2.6)
 		.to(
 			vial.object.rotation,
 			{ z: 2.15, duration: 1, ease: 'power2.inOut' },
-			1.2,
+			3.3,
 		)
-		.to(pour, { head: 1, duration: 1, ease: 'power1.in' }, 1.95)
-		.to(vial, { fill: -0.3, duration: 1.9, ease: 'power1.in' }, 1.95)
-		.call(() => audio.play('pour'), undefined, 1.95)
+		.to(pour, { head: 1, duration: 1, ease: 'power1.in' }, 4)
+		.to(vial, { fill: 0, duration: 1.9, ease: 'power1.in' }, 4)
+		.call(() => audio.play('pour'), undefined, 4)
 
 	// 2. La tinta y el recuerdo en la superficie.
 	timeline
-		.call(() => pensieve.ripple(0.5, 0.5, 1), undefined, 2.95)
-		.to(pour, { ink: 1, duration: 0.3 }, 2.9)
-		.set(pensieve.fluid, { inkFade: 0.03 }, 2.9)
-		.to(pensieve.fluid, { swirl: 3.4, duration: 1.6 }, 2.9)
-		.to(pour, { tail: 1, duration: 0.9, ease: 'power1.in' }, 3.4)
-		.to(pour, { memory: 1, duration: 1.8, ease: 'power1.inOut' }, 3.5)
-		.to(pour, { ink: 0, duration: 0.4 }, 4.5)
+		.call(() => pensieve.ripple(0.5, 0.5, 1), undefined, 5)
+		.to(pour, { ink: 1, duration: 0.3 }, 4.95)
+		.set(pensieve.fluid, { inkFade: 0.03 }, 4.95)
+		.to(pensieve.fluid, { swirl: 3.4, duration: 1.6 }, 4.95)
+		.to(pour, { tail: 1, duration: 0.9, ease: 'power1.in' }, 5.45)
+		.to(pour, { memory: 1, duration: 1.8, ease: 'power1.inOut' }, 5.55)
+		.to(pour, { ink: 0, duration: 0.4 }, 6.55)
 		.to(
 			vial.object.position,
 			{ x: 1.9, y: 2.9, duration: 1.1, ease: 'power2.in' },
-			4.1,
+			6.15,
 		)
 
 	// 3. Asomarse, atravesar y caer.
 	timeline
-		.to(rig, { parallax: 0, duration: 1 }, 3.2)
-		.to(rig.shot.position, moveTo(OVER_LIQUID, 1.9, 'power2.inOut'), 3.4)
-		.to(rig.shot.target, moveTo([0, 1.5, 0.02], 1.9), 3.4)
-		.to(rig.shot.position, moveTo(AT_SURFACE, 1.05, 'power3.in'), 5.3)
-		.call(() => audio.play('plunge'), undefined, 5.9)
-		.to(effects, { plunge: 1, duration: 0.55, ease: 'power2.in' }, 5.8)
-		.to(effects, { ink: 1, duration: 0.6, ease: 'power2.in' }, 6)
-		.fromTo(effects, { fall: 0 }, { fall: 7.5, duration: 4.6 }, 6)
-		.to(effects, { plunge: 0, duration: 1.4 }, 6.6)
-		.call(() => context.showMemory(), undefined, 6.7)
+		.to(rig, { parallax: 0, duration: 1 }, 5.25)
+		.to(rig.shot.position, moveTo(OVER_LIQUID, 1.9, 'power2.inOut'), 5.45)
+		.to(rig.shot.target, moveTo([0, 1.5, 0.02], 1.9), 5.45)
+		.to(rig.shot.position, moveTo(AT_SURFACE, 1.05, 'power3.in'), 7.35)
+		.call(() => audio.play('plunge'), undefined, 7.95)
+		.to(effects, { plunge: 1, duration: 0.55, ease: 'power2.in' }, 7.85)
+		.to(effects, { ink: 1, duration: 0.6, ease: 'power2.in' }, 8.05)
+		.fromTo(effects, { fall: 0 }, { fall: 7.5, duration: 4.6 }, 8.05)
+		.to(effects, { plunge: 0, duration: 1.4 }, 8.65)
+		.call(() => context.showMemory(), undefined, 8.75)
 
 	// 4. El recuerdo se forma.
 	timeline
-		.set(effects, { memory: 1 }, 6.7)
-		.to(effects, { ink: 0, duration: 2.4, ease: 'power1.inOut' }, 8.4)
-		.call(() => audio.play('arrive'), undefined, 8.4)
-		.to(rig, { parallax: 1, duration: 1.2 }, 9.2)
+		.set(effects, { memory: 1 }, 8.75)
+		.to(effects, { ink: 0, duration: 2.4, ease: 'power1.inOut' }, 10.45)
+		.call(() => audio.play('arrive'), undefined, 10.45)
+		.to(rig, { parallax: 1, duration: 1.2 }, 11.25)
 		.call(() => restoreBasin(office, id))
 
 	return { timeline, memoryMix: () => pour.memory }
@@ -167,10 +192,7 @@ function restoreBasin(office: Office, id: MemoryId) {
 	office.pensieve.fluid.swirl = 0.35
 	office.pensieve.fluid.inkFade = 0.5
 	vial.object.position.copy(office.vialHome(id))
-	vial.object.rotation.set(0, 0, 0)
-	vial.cork.position.set(0, 0.195, 0)
-	vial.cork.visible = true
-	vial.fill = 1.15
+	vial.reset()
 }
 
 export function moveTo(

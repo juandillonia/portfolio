@@ -6,6 +6,7 @@ const VOICES = `${import.meta.env.BASE_URL}voces`
 /** Efectos disponibles. Se sintetizan: no usan archivos de audio. */
 export type SoundName =
 	| 'glass'
+	| 'pop'
 	| 'pour'
 	| 'plunge'
 	| 'arrive'
@@ -92,6 +93,11 @@ export class AudioEngine {
 		glass: () => {
 			this.tone({ from: 2093, duration: 1.4, volume: 0.05 })
 			this.tone({ from: 3136, duration: 1, volume: 0.03, delay: 0.06 })
+		},
+		pop: () => {
+			this.tone({ from: 240, to: 620, duration: 0.09, volume: 0.3 })
+			this.hiss({ from: 3200, to: 700, duration: 1.8, volume: 0.09 })
+			this.chime(6, 0.08, 0.03)
 		},
 		pour: () => {
 			this.hiss({ from: 900, to: 2600, duration: 2, volume: 0.05, q: 6 })

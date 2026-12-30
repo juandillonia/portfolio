@@ -1,0 +1,57 @@
+// Lente: aplica la sombra de contacto y desenfoca lo que está fuera de foco.
+varying vec2 vUv;
+uniform sampler2D tScene, tShade;
+uniform vec2 texel;
+uniform float focus, aperture, aspect;
+
+// Promedia la sombra solo entre puntos a una distancia parecida.
+float softShade(vec2 uv, float depth) {
+	float total = 0., weight = 0.;
+	for (int x = -2; x <= 1; x++) {
+		for (int y = -2; y <= 1; y++) {
+			vec2 at = uv + (vec2(x, y) + .5) * texel * 2.;
+			vec2 shade = texture2D(tShade, at).rg;
+			float w = exp(-abs(shade.g - depth) * 6. / max(depth, .2));
+			total += shade.r * w;
+			weight += w;
+		}
+	}
+	return total / max(weight, 1e-4);
+}
+
+float blurAt(float depth) {
+	return min(abs(1. / focus - 1. / max(depth, .1)) * aperture, .012);
+}
+
+vec3 developed(vec2 uv, float depth) {
+	vec3 color = texture2D(tScene, uv).rgb;
+	float light = dot(color, vec3(.3, .59, .11));
+	// Las llamas y la magia no se oscurecen.
+	float shade = mix(softShade(uv, depth), 1., smoothstep(.7, 1.8, light));
+	// La sombra tira a frío, como en la película.
+	return color * mix(vec3(.10, .12, .15), vec3(1.), shade);
+}
+
+void main() {
+	float depth = texture2D(tShade, vUv).g;
+	vec3 color = developed(vUv, depth);
+#ifdef DEPTH_OF_FIELD
+	float radius = blurAt(depth);
+	if (radius > .0006) {
+		float weight = 1.;
+		for (int i = 1; i <= 20; i++) {
+			float step = sqrt(float(i) / 20.);
+			float angle = float(i) * 2.4;
+			vec2 offset =
+			    vec2(cos(angle) / aspect, sin(angle)) * step * radius;
+			float there = texture2D(tShade, vUv + offset).g;
+			// Lo que está en foco no mancha lo borroso de atrás.
+			float w = there < depth - .3 ? blurAt(there) / radius : 1.;
+			color += min(texture2D(tScene, vUv + offset).rgb, 6.) * w;
+			weight += w;
+		}
+		color /= weight;
+	}
+#endif
+	gl_FragColor = vec4(color, 1.);
+}

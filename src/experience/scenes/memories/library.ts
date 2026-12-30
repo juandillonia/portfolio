@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { LIBRARY_GRADE } from '../../core/grade'
 import { createFireLight, LightDimmer } from '../../core/lights'
 import { makeLevitable } from '../../core/levitation'
 import type { MaterialForge } from '../../core/materials'
@@ -25,6 +26,7 @@ const BOOK_HEIGHT = 1.95
 
 /** Recuerdo de los proyectos: una biblioteca con un libro por proyecto. */
 export class Library implements MemoryWorld {
+	readonly grade = LIBRARY_GRADE
 	readonly scene = new THREE.Scene()
 	readonly hotspots: THREE.Vector3[]
 

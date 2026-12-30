@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { MIRROR_GRADE } from '../../core/grade'
 import { createFireLight, LightDimmer } from '../../core/lights'
 import { makeLevitable } from '../../core/levitation'
 import { magic } from '../../core/magic'
@@ -36,6 +37,7 @@ const STAR_REACH = 0.13
 
 /** Recuerdo "sobre mí": un espejo que muestra algo más que el reflejo. */
 export class MirrorRoom implements MemoryWorld {
+	readonly grade = MIRROR_GRADE
 	readonly scene = new THREE.Scene()
 	readonly hotspots = [
 		new THREE.Vector3(0, 2.5, MIRROR_Z + 0.2),

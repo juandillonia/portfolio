@@ -1,15 +1,28 @@
 import * as THREE from 'three'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import fullscreenVert from '../shaders/lib/fullscreen.vert.glsl?raw'
 import noise from '../shaders/lib/noise.glsl?raw'
 import finalFrag from '../shaders/post/final.frag.glsl?raw'
+import inkFrag from '../shaders/post/ink.frag.glsl?raw'
+import lensFrag from '../shaders/post/lens.frag.glsl?raw'
+import occlusionFrag from '../shaders/post/occlusion.frag.glsl?raw'
+import veilFrag from '../shaders/post/veil.frag.glsl?raw'
+import type { Grade } from './grade'
+import { LayerPass } from './layer-pass'
 import { magic } from './magic'
 import type { Quality } from './quality'
 
-/** Cadena de imagen: escena, resplandor y acabado final. */
+/** Alcance de la sombra de contacto, en metros. */
+const SHADE_REACH = 0.55
+/** El humo es suave: alcanza con calcularlo a un tercio del tamaño. */
+const SMOKE_SCALE = 0.34
+
+/**
+ * Cadena de imagen, como en el cine: se filma la escena, se le suma la
+ * sombra de contacto, pasa por la lente, brilla y se corrige el color.
+ */
 export class PostProcessing {
 	/** Efectos animables. Ver `final.frag.glsl` para qué hace cada uno. */
 	readonly effects = { ink: 0, fall: 0, plunge: 0, memory: 0 }
@@ -19,62 +32,177 @@ export class PostProcessing {
 	readonly touch = new THREE.Vector3(0.5, 0.5, 10)
 	/** Color y fuerza del destello de un hechizo. */
 	readonly flash = new THREE.Vector4(0, 0, 0, 0)
+	/** Distancia a la que la cámara tiene el foco, en metros. */
+	focus = 6
 
+	private film: THREE.WebGLRenderTarget
+	private occlusion: LayerPass
+	private veil: LayerPass
+	private ink: LayerPass
 	private composer: EffectComposer
-	private renderPass: RenderPass
+	private lens: ShaderPass
 	private bloom: UnrealBloomPass
 	private finish: ShaderPass
 
-	constructor(renderer: THREE.WebGLRenderer, quality: Quality) {
-		const target = new THREE.WebGLRenderTarget(1, 1, {
+	constructor(
+		private renderer: THREE.WebGLRenderer,
+		quality: Quality,
+	) {
+		this.film = new THREE.WebGLRenderTarget(1, 1, {
 			type: THREE.HalfFloatType,
 			samples: quality.antialiasSamples,
+			depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
 		})
-		this.composer = new EffectComposer(renderer, target)
-		this.renderPass = new RenderPass(
-			new THREE.Scene(),
-			new THREE.PerspectiveCamera(),
-		)
-		this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.7, 0.8)
-		this.finish = new ShaderPass(
-			new THREE.ShaderMaterial({
-				vertexShader: fullscreenVert,
-				fragmentShader: noise + finalFrag,
-				defines: { SMOKE_STEPS: quality.smokeSteps },
-				uniforms: {
-					tDiffuse: { value: null },
-					time: magic.time,
-					aspect: { value: 1 },
-					ink: { value: 0 },
-					fall: { value: 0 },
-					plunge: { value: 0 },
-					memory: { value: 0 },
-					flash: { value: this.flash },
-					wand: { value: this.wand },
-					touch: { value: this.touch },
-				},
-			}),
+		this.occlusion = createOcclusion(this.film, quality.occlusionSamples)
+		this.veil = new LayerPass(noise + veilFrag, {
+			time: magic.time,
+			aspect: { value: 1 },
+		})
+		this.ink = new LayerPass(
+			noise + inkFrag,
+			{
+				time: magic.time,
+				aspect: { value: 1 },
+				fall: { value: 0 },
+			},
+			{ SMOKE_STEPS: quality.smokeSteps },
 		)
 
-		this.composer.addPass(this.renderPass)
+		this.composer = new EffectComposer(
+			renderer,
+			new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }),
+		)
+		this.lens = this.createLens(quality)
+		this.bloom = new UnrealBloomPass(
+			new THREE.Vector2(1, 1),
+			0.42,
+			0.75,
+			0.95,
+		)
+		this.finish = this.createFinish()
+		this.composer.addPass(this.lens)
 		this.composer.addPass(this.bloom)
 		this.composer.addPass(this.finish)
 	}
 
 	resize(width: number, height: number, pixelRatio: number) {
+		const fullWidth = Math.floor(width * pixelRatio)
+		const fullHeight = Math.floor(height * pixelRatio)
+		this.film.setSize(fullWidth, fullHeight)
+		this.occlusion.setSize(fullWidth, fullHeight, 0.5)
+		this.veil.setSize(fullWidth, fullHeight, SMOKE_SCALE)
+		this.ink.setSize(fullWidth, fullHeight, SMOKE_SCALE)
+		for (const { uniforms } of [this.occlusion, this.lens]) {
+			uniforms.texel!.value.set(1 / fullWidth, 1 / fullHeight)
+		}
 		this.composer.setPixelRatio(pixelRatio)
 		this.composer.setSize(width, height)
-		this.finish.uniforms.aspect!.value = width / height
+		const passes = [this.veil, this.ink, this.lens, this.finish]
+		for (const { uniforms } of passes) {
+			uniforms.aspect!.value = width / height
+		}
 	}
 
-	render(scene: THREE.Scene, camera: THREE.Camera) {
-		this.renderPass.scene = scene
-		this.renderPass.camera = camera
+	/** Lleva la colorimetría a la de otra escena. */
+	setGrade(grade: Grade) {
 		const uniforms = this.finish.uniforms
-		uniforms.ink!.value = this.effects.ink
-		uniforms.fall!.value = this.effects.fall
-		uniforms.plunge!.value = this.effects.plunge
-		uniforms.memory!.value = this.effects.memory
+		uniforms.shadowTint!.value.set(...grade.shadows)
+		uniforms.lightTint!.value.set(...grade.lights)
+		uniforms.saturation!.value = grade.saturation
+		uniforms.exposure!.value = grade.exposure
+	}
+
+	render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+		this.renderer.setRenderTarget(this.film)
+		this.renderer.render(scene, camera)
+		this.castShade(camera)
+
+		const { effects } = this
+		if (effects.memory > 0) this.veil.render(this.renderer)
+		if (effects.ink > 0) {
+			this.ink.uniforms.fall!.value = effects.fall
+			this.ink.render(this.renderer)
+		}
+
+		this.lens.uniforms.focus!.value = this.focus
+		const uniforms = this.finish.uniforms
+		uniforms.ink!.value = effects.ink
+		uniforms.plunge!.value = effects.plunge
+		uniforms.memory!.value = effects.memory
 		this.composer.render()
 	}
+
+	private castShade(camera: THREE.PerspectiveCamera) {
+		const uniforms = this.occlusion.uniforms
+		uniforms.inverseProjection!.value.copy(camera.projectionMatrixInverse)
+		const zoom = camera.projectionMatrix.elements[5]!
+		uniforms.screenReach!.value = (SHADE_REACH * zoom) / 2
+		this.occlusion.render(this.renderer)
+	}
+
+	private createLens(quality: Quality) {
+		const defines: Record<string, string> = {}
+		if (quality.depthOfField) defines.DEPTH_OF_FIELD = ''
+		const material = new THREE.ShaderMaterial({
+			vertexShader: fullscreenVert,
+			fragmentShader: lensFrag,
+			defines,
+			uniforms: {
+				tScene: { value: null },
+				tShade: { value: null },
+				texel: { value: new THREE.Vector2() },
+				focus: { value: 6 },
+				aperture: { value: 0.022 },
+				aspect: { value: 1 },
+			},
+		})
+		const pass = new ShaderPass(material)
+		// `ShaderPass` copia los uniforms: las texturas se asignan después.
+		pass.uniforms.tScene!.value = this.film.texture
+		pass.uniforms.tShade!.value = this.occlusion.texture
+		return pass
+	}
+
+	private createFinish() {
+		const pass = new ShaderPass(
+			new THREE.ShaderMaterial({
+				vertexShader: fullscreenVert,
+				fragmentShader: noise + finalFrag,
+				uniforms: {
+					tDiffuse: { value: null },
+					tVeil: { value: null },
+					tInk: { value: null },
+					time: magic.time,
+					aspect: { value: 1 },
+					ink: { value: 0 },
+					plunge: { value: 0 },
+					memory: { value: 0 },
+					flash: { value: this.flash },
+					wand: { value: this.wand },
+					touch: { value: this.touch },
+					shadowTint: { value: new THREE.Vector3(1, 1, 1) },
+					lightTint: { value: new THREE.Vector3(1, 1, 1) },
+					saturation: { value: 1 },
+					exposure: { value: 1 },
+				},
+			}),
+		)
+		pass.uniforms.tVeil!.value = this.veil.texture
+		pass.uniforms.tInk!.value = this.ink.texture
+		return pass
+	}
+}
+
+function createOcclusion(film: THREE.WebGLRenderTarget, samples: number) {
+	return new LayerPass(
+		occlusionFrag,
+		{
+			tDepth: { value: film.depthTexture },
+			inverseProjection: { value: new THREE.Matrix4() },
+			texel: { value: new THREE.Vector2() },
+			reach: { value: SHADE_REACH },
+			screenReach: { value: 0.5 },
+		},
+		{ SAMPLES: samples },
+	)
 }

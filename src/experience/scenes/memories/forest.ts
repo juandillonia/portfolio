@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FOREST_GRADE } from '../../core/grade'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LightDimmer } from '../../core/lights'
 import { makeLevitable } from '../../core/levitation'
@@ -29,6 +30,7 @@ const CURIOSITY = 2.4
 
 /** Recuerdo de los hobbies: el bosque, el lago y un patronus por hobby. */
 export class Forest implements MemoryWorld {
+	readonly grade = FOREST_GRADE
 	readonly scene = new THREE.Scene()
 	readonly hotspots: THREE.Vector3[]
 	/** Los carteles van a los pies, para no tapar a los patronus. */
