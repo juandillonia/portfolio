@@ -23,9 +23,7 @@ export function mergeStatic(decor: THREE.Object3D) {
 	for (const [material, meshes] of groups) {
 		if (meshes.length < 2) continue
 		const parts = meshes.map((mesh) => {
-			const part = mesh.geometry.index
-				? mesh.geometry.toNonIndexed()
-				: mesh.geometry.clone()
+			const part = withIndex(mesh.geometry)
 			for (const name of Object.keys(part.attributes)) {
 				const isBasic = ['position', 'normal', 'uv'].includes(name)
 				if (!isBasic) part.deleteAttribute(name)
@@ -38,7 +36,40 @@ export function mergeStatic(decor: THREE.Object3D) {
 		// El decorado va último: lo que quede tapado no se calcula.
 		merged.renderOrder = 1
 		decor.add(merged)
+		if (!material.transparent) decor.add(createSilhouette(merged))
 		for (const mesh of meshes) mesh.removeFromParent()
 	}
 	return decor
+}
+
+/**
+ * Solo anota a qué distancia está cada cosa, sin pintarla. Va primero: así
+ * los materiales, que son lo caro, se calculan una sola vez por píxel.
+ */
+const DISTANCE_ONLY = new THREE.MeshBasicMaterial({
+	colorWrite: false,
+	side: THREE.DoubleSide,
+	// Un pelo más atrás, para no pelearse con la malla de verdad.
+	polygonOffset: true,
+	polygonOffsetFactor: 1,
+	polygonOffsetUnits: 2,
+})
+
+function createSilhouette(mesh: THREE.Mesh) {
+	const silhouette = new THREE.Mesh(mesh.geometry, DISTANCE_ONLY)
+	silhouette.renderOrder = -2
+	return silhouette
+}
+
+/**
+ * Con índice, los triángulos vecinos comparten sus puntos en lugar de
+ * repetirlos: la placa de video calcula cada punto una sola vez.
+ */
+function withIndex(geometry: THREE.BufferGeometry) {
+	const copy = geometry.clone()
+	if (!copy.index) {
+		const { count } = copy.attributes.position!
+		copy.setIndex(Array.from({ length: count }, (_, i) => i))
+	}
+	return copy
 }

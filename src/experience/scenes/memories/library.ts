@@ -7,6 +7,7 @@ import {
 	enableShadows,
 	LightDimmer,
 } from '../../core/lights'
+import { breathe } from '../../core/breathe'
 import { makeLevitable } from '../../core/levitation'
 import type { MaterialForge } from '../../core/materials'
 import type { Quality } from '../../core/quality'
@@ -45,21 +46,21 @@ const BOOK_HEIGHT = 1.95
 export class Library implements MemoryWorld {
 	readonly grade = LIBRARY_GRADE
 	readonly scene = new THREE.Scene()
-	readonly hotspots: THREE.Vector3[]
+	hotspots!: THREE.Vector3[]
 
 	private stops: number
-	private books: MagicBook[]
+	private books: MagicBook[] = []
 	private candles!: Candles
 	private pageLight = createPageLight()
 	private travelingLights = new THREE.Group()
-	private dimmer: LightDimmer
+	private dimmer!: LightDimmer
 	private length: number
 
 	constructor(
 		private forge: MaterialForge,
 		environment: THREE.Texture,
-		quality: Quality,
-		projects: Project[],
+		private quality: Quality,
+		private projects: Project[],
 	) {
 		this.stops = projects.length
 		this.length = this.stops * STOP_SPACING + 12
@@ -67,12 +68,18 @@ export class Library implements MemoryWorld {
 		this.scene.fog = new THREE.FogExp2(0x0d0a08, 0.045)
 		this.scene.environment = environment
 		this.scene.environmentIntensity = 0.45
+	}
 
+	/** Arma la biblioteca por partes, para no frenar la animación. */
+	async build() {
 		this.buildShell()
+		await breathe()
 		this.buildBookcases()
+		await breathe()
 		this.buildCandles()
 		enableShadows(this.scene)
-		this.books = projects.map((project, index) => {
+		for (const [index, project] of this.projects.entries()) {
+			await breathe()
 			const book = new MagicBook(project.name.es, index)
 			const side = index % 2 ? 1 : -1
 			book.object.position.set(
@@ -83,10 +90,10 @@ export class Library implements MemoryWorld {
 			book.object.rotation.y = -side * BOOK_TURN
 			makeLevitable(book.object, 0.35)
 			this.scene.add(book.object)
-			return book
-		})
+			this.books.push(book)
+		}
 		this.hotspots = this.books.map(({ object }) => object.position)
-		this.addLights(quality)
+		this.addLights(this.quality)
 		this.dimmer = new LightDimmer(this.scene)
 	}
 

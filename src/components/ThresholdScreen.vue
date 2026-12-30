@@ -75,11 +75,23 @@ const { text, translate } = useLanguage()
 }
 
 .threshold__lumos {
+	position: relative;
 	min-height: 4.25rem;
 	margin: 1.25rem 0 0.75rem;
 	padding: 0 3.25rem;
 	font: 700 clamp(1.9rem, 4vw, 2.5rem) / 1 var(--font-title);
 	pointer-events: auto;
+}
+
+/* La luz va en su propia capa: solo cambia su opacidad, sin repintar. */
+.threshold__lumos::after {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	content: '';
+	box-shadow: 0 0 3rem 0.4rem rgb(150 200 255 / 60%);
+	opacity: 0;
+	pointer-events: none;
 	animation: lumos-pulse 3.2s ease-in-out infinite;
 }
 
@@ -119,7 +131,7 @@ const { text, translate } = useLanguage()
 /* La luz del botón respira, sin apagar el texto. */
 @keyframes lumos-pulse {
 	50% {
-		box-shadow: 0 0 3rem 0.4rem rgb(150 200 255 / 60%);
+		opacity: 1;
 	}
 }
 

@@ -232,9 +232,9 @@ export function createShelvedVials(shelves: Shelf[]) {
 
 	const vials = new THREE.Group()
 	for (const [geometry, material] of [
-		[turnSmooth(inside, 10, 3), memory],
+		[turnSmooth(inside, 10, 2), memory],
 		[plug, cork],
-		[turnSmooth(outline, 12, 3), glass],
+		[turnSmooth(outline, 12, 2), glass],
 	] as const) {
 		const mesh = new THREE.InstancedMesh(
 			geometry,

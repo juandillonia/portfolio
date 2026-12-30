@@ -11,6 +11,12 @@ import { MirrorRoom } from './mirror-room'
 /** Título en la tapa del libro de la formación. */
 const STUDIES_TITLE = 'Formación'
 
+/** Espera a que un lugar grande termine de armarse. */
+async function built<T extends { build(): Promise<void> }>(place: T) {
+	await place.build()
+	return place
+}
+
 /** Construye el lugar que corresponde a cada frasco. */
 export async function createMemory(
 	id: MemoryId,
@@ -21,16 +27,22 @@ export async function createMemory(
 ): Promise<MemoryWorld> {
 	switch (id) {
 		case 'experience':
-			return new GreatHall(
-				forge,
-				environment,
-				quality,
-				portfolio.experiences,
+			return built(
+				new GreatHall(
+					forge,
+					environment,
+					quality,
+					portfolio.experiences,
+				),
 			)
 		case 'projects':
-			return new Library(forge, environment, quality, portfolio.projects)
+			return built(
+				new Library(forge, environment, quality, portfolio.projects),
+			)
 		case 'hobbies': {
-			const forest = new Forest(forge, quality, portfolio.hobbies)
+			const forest = await built(
+				new Forest(forge, quality, portfolio.hobbies),
+			)
 			await forest.load().catch(console.warn)
 			return forest
 		}

@@ -55,10 +55,12 @@ void main() {
 	vec2 uv = vUv;
 
 	// Atravesar el líquido: anillos que se abren y la imagen que se dobla.
-	float ring = sin(r * 34. - time * 16.) * exp(-r * 1.6);
-	uv += normalize(p + 1e-4) * ring * .035 * plunge;
-	uv += (vec2(vnoise(p * 5. + time * 2.), vnoise(p * 5. - time * 2.)) - .5) *
-	      .09 * plunge;
+	if (plunge > 0.) {
+		float ring = sin(r * 34. - time * 16.) * exp(-r * 1.6);
+		uv += normalize(p + 1e-4) * ring * .035 * plunge;
+		vec2 bend = vec2(vnoise(p * 5. + time * 2.), vnoise(p * 5. - time * 2.));
+		uv += (bend - .5) * .09 * plunge;
+	}
 
 	// Los bordes de un recuerdo nunca terminan de formarse.
 	vec3 veil = texture2D(tVeil, vUv).rgb;

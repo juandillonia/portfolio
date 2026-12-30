@@ -7,6 +7,8 @@ import {
 	enableShadows,
 	LightDimmer,
 } from '../../core/lights'
+import { breathe } from '../../core/breathe'
+import { createCrowd } from '../../core/crowd'
 import { magic } from '../../core/magic'
 import type { MaterialForge } from '../../core/materials'
 import type { Quality } from '../../core/quality'
@@ -47,20 +49,20 @@ const VIEW_DISTANCE = 5.4
 export class GreatHall implements MemoryWorld {
 	readonly grade = HALL_GRADE
 	readonly scene = new THREE.Scene()
-	readonly hotspots: THREE.Vector3[]
+	hotspots!: THREE.Vector3[]
 
 	private stops: number
-	private banners: Banner[]
-	private candles: Candles
+	private banners!: Banner[]
+	private candles!: Candles
 	private travelingLights = new THREE.Group()
-	private dimmer: LightDimmer
+	private dimmer!: LightDimmer
 	private length: number
 
 	constructor(
 		private forge: MaterialForge,
 		environment: THREE.Texture,
-		quality: Quality,
-		experiences: Experience[],
+		private quality: Quality,
+		private experiences: Experience[],
 	) {
 		this.stops = experiences.length
 		this.length = this.stops * STOP_SPACING + 22
@@ -68,12 +70,21 @@ export class GreatHall implements MemoryWorld {
 		this.scene.fog = new THREE.FogExp2(0x060d18, 0.026)
 		this.scene.environment = environment
 		this.scene.environmentIntensity = 0.35
+	}
 
+	/** Arma el salón por partes, para no frenar la animación. */
+	async build() {
 		this.buildShell()
+		await breathe()
+		this.buildBays()
+		await breathe()
+		this.buildRoof()
+		await breathe()
 		this.buildTables()
+		await breathe()
 		this.candles = this.buildFloatingCandles()
 		enableShadows(this.scene)
-		this.banners = experiences.map((job, index) => {
+		this.banners = this.experiences.map((job, index) => {
 			const banner = new Banner(job.company, index)
 			const side = index % 2 ? 1 : -1
 			banner.object.position.set(
@@ -88,7 +99,7 @@ export class GreatHall implements MemoryWorld {
 		this.hotspots = this.banners.map(({ object }) =>
 			object.position.clone().setY(BANNER_HEIGHT + 0.6),
 		)
-		this.addLights(quality)
+		this.addLights(this.quality)
 		this.dimmer = new LightDimmer(this.scene)
 	}
 
@@ -158,8 +169,6 @@ export class GreatHall implements MemoryWorld {
 		this.scene.add(mergeStatic(shell))
 		this.buildEnd()
 		this.buildSky()
-		this.buildBays()
-		this.buildRoof()
 	}
 
 	/** Fondo del salón: el gran ventanal y la mesa alta. */
@@ -507,47 +516,49 @@ function createTableware(places: THREE.Vector3[]) {
 		metalness: 1,
 		roughness: 0.3,
 	})
-	const plate = turnSmooth(
-		[
-			[0, 0.004],
-			[0.08, 0.004],
-			[0.1, 0.016],
-			[0.14, 0.022],
-			[0.14, 0.028],
-			[0, 0.012],
-		],
-		20,
-		2,
-	)
-	const goblet = turnSmooth(
-		[
-			[0, 0],
-			[0.042, 0.004],
-			[0.036, 0.014],
-			[0.01, 0.03],
-			[0.016, 0.055],
-			[0.01, 0.075],
-			[0.04, 0.1],
-			[0.048, 0.135],
-			[0.042, 0.175],
-			[0.036, 0.15],
-			[0, 0.11],
-		],
-		14,
-		2,
-	)
 	const slot = new THREE.Object3D()
-	return [plate, goblet].map((geometry, kind) => {
-		const pieces = new THREE.InstancedMesh(geometry, gold, places.length)
-		places.forEach((place, i) => {
+	return [
+		{ profile: PLATE, turns: 20, outward: 0 },
+		{ profile: GOBLET, turns: 14, outward: 0.2 },
+	].map(({ profile, turns, outward }) => {
+		const matrices = places.map((place, i) => {
 			const inward = place.x > 0 ? -1 : 1
 			slot.position.copy(place)
-			if (kind === 1) slot.position.z += 0.2 * inward
+			slot.position.z += outward * inward
 			slot.rotation.y = i * 1.3
 			slot.updateMatrix()
-			pieces.setMatrixAt(i, slot.matrix)
+			return slot.matrix.clone()
 		})
-		pieces.frustumCulled = false
-		return pieces
+		return createCrowd({
+			near: turnSmooth(profile, turns, 2),
+			far: turnSmooth(profile, 8, 1),
+			farFrom: 6,
+			material: gold,
+			matrices,
+			cell: 5,
+		})
 	})
 }
+
+const PLATE = [
+	[0, 0.004],
+	[0.08, 0.004],
+	[0.1, 0.016],
+	[0.14, 0.022],
+	[0.14, 0.028],
+	[0, 0.012],
+] as const
+
+const GOBLET = [
+	[0, 0],
+	[0.042, 0.004],
+	[0.036, 0.014],
+	[0.01, 0.03],
+	[0.016, 0.055],
+	[0.01, 0.075],
+	[0.04, 0.1],
+	[0.048, 0.135],
+	[0.042, 0.175],
+	[0.036, 0.15],
+	[0, 0.11],
+] as const

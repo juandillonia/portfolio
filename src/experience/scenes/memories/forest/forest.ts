@@ -9,6 +9,8 @@ import { makeLevitable } from '../../../core/levitation'
 import { magic } from '../../../core/magic'
 import type { MaterialForge } from '../../../core/materials'
 import type { Quality } from '../../../core/quality'
+import { breathe } from '../../../core/breathe'
+import { createCrowd } from '../../../core/crowd'
 import { createRandom } from '../../../core/random'
 import { Patronus } from '../../../creatures/patronus'
 import { Roamer } from '../../../creatures/roamer'
@@ -57,7 +59,7 @@ export class Forest implements MemoryWorld {
 	private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
 	private patronusLight = new THREE.PointLight(0x8fc4ff, 0, 12, 1.4)
 	private lake: Lake
-	private dimmer: LightDimmer
+	private dimmer!: LightDimmer
 
 	constructor(
 		private forge: MaterialForge,
@@ -80,9 +82,18 @@ export class Forest implements MemoryWorld {
 			moon: MOON,
 			mirrorSize: quality.mirrorSize,
 		})
-		this.scene.add(createGround(forge), createGrass(quality))
-		this.buildTrees()
+	}
+
+	/** Arma el bosque por partes, para no frenar la animación. */
+	async build() {
+		const { forge, quality } = this
+		this.scene.add(createGround(forge))
+		await breathe()
+		this.scene.add(createGrass(quality))
+		await breathe()
+		await this.buildTrees()
 		this.buildRocks()
+		await breathe()
 		enableShadows(this.scene)
 		this.buildSky()
 		this.patronusLight.userData.manual = true
@@ -209,15 +220,16 @@ export class Forest implements MemoryWorld {
 		this.scene.add(sky, castle, this.lake.object)
 	}
 
-	private buildTrees() {
+	private async buildTrees() {
 		const bark = this.forge.create('bark', 2, 1)
 		const random = createRandom(63)
-		const variants = [1, 2, 3].map(createTree)
+		const variants = [1, 2, 3]
 		const perVariant = TREE_COUNT / variants.length
 		const slot = new THREE.Object3D()
 
-		variants.forEach((geometry, variant) => {
-			const trees = new THREE.InstancedMesh(geometry, bark, perVariant)
+		for (const [variant, seed] of variants.entries()) {
+			await breathe()
+			const matrices: THREE.Matrix4[] = []
 			for (let i = 0; i < perVariant; i++) {
 				const [x, z] = pickTreeSpot(random, i + variant)
 				slot.position.set(x, groundHeight(x, z) - 0.1, z)
@@ -228,11 +240,19 @@ export class Forest implements MemoryWorld {
 				)
 				slot.scale.setScalar(0.7 + random() * 0.7)
 				slot.updateMatrix()
-				trees.setMatrixAt(i, slot.matrix)
+				matrices.push(slot.matrix.clone())
 			}
-			trees.frustumCulled = false
-			this.scene.add(trees)
-		})
+			this.scene.add(
+				createCrowd({
+					near: createTree(seed),
+					far: createTree(seed, true),
+					farFrom: 13,
+					material: bark,
+					matrices,
+					cell: 5,
+				}),
+			)
+		}
 
 		for (const x of [-7, -3.4, 4.2, 7.6]) {
 			const shaft = createLightShaft(1.6, 12, 0x8db4e8, 0.09)

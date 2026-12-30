@@ -11,6 +11,7 @@ import { captureReflections } from './core/reflections'
 import { HIDDEN_IN_WATER } from './core/layers'
 import { magic } from './core/magic'
 import { MaterialForge } from './core/materials'
+import { Pace } from './core/pace'
 import { PostProcessing } from './core/post-processing'
 import { detectQuality, type Quality } from './core/quality'
 import { updatePointScale } from './core/screen'
@@ -43,11 +44,13 @@ const MEMORY_FREEDOM = 7
 const TOUCH_REACH = 1.05
 /** Etiquetas más lejanas que esto no se muestran. */
 const LABEL_DISTANCE = 13
-/** Si un cuadro tarda más que esto (ms), se baja la resolución. */
-const SLOW_FRAME = 19
 /** Duración a la que se apunta: 60 cuadros por segundo. */
 const GOOD_FRAME = 16
-const FRAMES_TO_JUDGE = 24
+/**
+ * Separación mínima entre cuadros (ms). En pantallas de 120 Hz o más se
+ * dibuja uno de cada dos: más no se nota, y calienta el equipo.
+ */
+const MIN_FRAME_GAP = 9.5
 const MIN_PIXEL_RATIO = 0.6
 
 function gpuNameOf(renderer: THREE.WebGLRenderer) {
@@ -98,9 +101,14 @@ export class Experience {
 	private hotspots = new Map<HotspotId, HTMLElement>()
 	private raycaster = new THREE.Raycaster()
 	private pointer = new THREE.Vector2()
+	private seen = new THREE.Vector3()
 	private lastFrame = 0
 	private pixelRatio: number
-	private frameCosts: number[] = []
+	private pace = new Pace()
+	/** Cómo devolver cada cosa que se resignó para ir más rápido. */
+	private sacrifices: (() => void)[] = []
+	/** Recuerdos que se están preparando ahora mismo. */
+	private loading = 0
 	private isPaused = false
 
 	constructor(
@@ -166,7 +174,10 @@ export class Experience {
 				...this.office.pensieve.materials,
 			]),
 		])
-		this.office.reflectRoom(this.reflector, this.quality.reflectionSize)
+		await this.office.reflectRoom(
+			this.reflector,
+			this.quality.reflectionSize,
+		)
 		this.renderer.setAnimationLoop((now) => this.frame(now))
 	}
 
@@ -342,6 +353,7 @@ export class Experience {
 
 	private frame(now: number) {
 		const elapsed = now - this.lastFrame
+		if (elapsed < MIN_FRAME_GAP) return
 		this.lastFrame = now
 		if (this.isPaused) return
 		const dt = Math.min(elapsed / 1000, 0.05)
@@ -483,7 +495,7 @@ export class Experience {
 		if (!element) return
 		const { camera } = this.rig
 		const distance = camera.position.distanceTo(point)
-		const seen = point.clone().project(camera)
+		const seen = this.seen.copy(point).project(camera)
 		const x = ((seen.x + 1) / 2) * window.innerWidth
 		const y = ((1 - seen.y) / 2) * window.innerHeight
 		element.style.transform = `translate(${x}px, ${y}px)`
@@ -502,7 +514,9 @@ export class Experience {
 
 	private loadMemory(id: MemoryId) {
 		if (!this.memories.has(id)) {
-			this.memories.set(id, this.buildMemory(id))
+			this.loading++
+			const memory = this.buildMemory(id).finally(() => this.loading--)
+			this.memories.set(id, memory)
 		}
 		return this.memories.get(id)!
 	}
@@ -522,7 +536,7 @@ export class Experience {
 			this.forge.finish(),
 		])
 		// Cada lugar se refleja a sí mismo en sus metales y sus pisos.
-		const { environment } = captureReflections(
+		const { environment } = await captureReflections(
 			this.renderer,
 			this.reflector,
 			memory.scene,
@@ -530,6 +544,9 @@ export class Experience {
 			this.quality.reflectionSize,
 		)
 		memory.scene.environment = environment
+		// Con reflejos algunos materiales cambian: se preparan ya, y no en
+		// pleno cuadro al entrar.
+		await this.renderer.compileAsync(memory.scene, this.previewCamera)
 		return memory
 	}
 
@@ -571,24 +588,53 @@ export class Experience {
 
 	/** Si el dispositivo no llega, resigna nitidez antes que fluidez. */
 	private adaptResolution(elapsed: number) {
-		// Un salto suelto (cambiar de pestaña, cargar) no dice nada.
-		if (elapsed > 1000) return
-		this.frameCosts.push(elapsed)
-		if (this.frameCosts.length < FRAMES_TO_JUDGE) return
-		const middle = FRAMES_TO_JUDGE >> 1
-		const typical = this.frameCosts.sort((a, b) => a - b)[middle]!
-		this.frameCosts.length = 0
-		if (typical <= SLOW_FRAME) return
+		if (this.loading > 0) return this.pace.reset()
+		const verdict = this.pace.judge(elapsed)
+		if (verdict?.slow) this.lowerQuality(verdict.frame)
+		else if (verdict) this.recoverQuality()
+	}
 
+	/** Datos para el medidor de `?medir`. */
+	describe() {
+		const { width, height } = this.renderer.domElement
+		return {
+			gpu: gpuNameOf(this.renderer),
+			quality: this.quality.name,
+			size: `${width}x${height}`,
+			lowered: this.sacrifices.length,
+			isLoading: this.loading > 0,
+		}
+	}
+
+	private lowerQuality(frame: number) {
 		// Primero se resignan efectos; la nitidez, después.
-		if (this.post.simplify()) return
+		const restoreEffect = this.post.simplify()
+		if (restoreEffect) {
+			this.sacrifices.push(restoreEffect)
+			return
+		}
 		if (this.pixelRatio <= MIN_PIXEL_RATIO) return
+		const before = this.pixelRatio
 		// El costo va con la cantidad de píxeles: ancho por alto.
-		const ideal = Math.sqrt(GOOD_FRAME / typical)
-		this.pixelRatio = Math.max(
-			MIN_PIXEL_RATIO,
-			this.pixelRatio * THREE.MathUtils.clamp(ideal, 0.6, 0.9),
+		const ideal = THREE.MathUtils.clamp(
+			Math.sqrt(GOOD_FRAME / frame),
+			0.6,
+			0.9,
 		)
+		this.setPixelRatio(Math.max(MIN_PIXEL_RATIO, before * ideal))
+		this.sacrifices.push(() => this.setPixelRatio(before))
+	}
+
+	/** Devuelve lo último que se resignó: quizás fue un tirón pasajero. */
+	private recoverQuality() {
+		const restore = this.sacrifices.pop()
+		if (!restore) return
+		restore()
+		this.pace.countRecovery()
+	}
+
+	private setPixelRatio(pixelRatio: number) {
+		this.pixelRatio = pixelRatio
 		this.resize()
 	}
 }

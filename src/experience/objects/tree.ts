@@ -16,8 +16,11 @@ const TWIST = 0.34
 /** Las ramas finas buscan la luz, hacia arriba. */
 const UPWARD = 0.1
 
-/** Árbol viejo y sin hojas: tronco con raíces y ramas que se dividen. */
-export function createTree(seed: number) {
+/**
+ * Árbol viejo y sin hojas: tronco con raíces y ramas que se dividen. El que
+ * se ve de lejos tiene la misma silueta, con menos caras.
+ */
+export function createTree(seed: number, isFar = false) {
 	const random = createRandom(seed * 17)
 	const parts: THREE.BufferGeometry[] = []
 
@@ -39,7 +42,11 @@ export function createTree(seed: number) {
 			spine.push(spine[i]!.clone().add(step))
 		}
 		const sides = isTrunk ? 12 : generations + 3
-		parts.push(createLimb(spine, radius, sides, isTrunk))
+		parts.push(
+			isFar
+				? createLimb(spine, radius, isTrunk ? 7 : 3, isTrunk, 0.5)
+				: createLimb(spine, radius, sides, isTrunk),
+		)
 		if (generations === 0) return
 
 		const children = isTrunk ? 11 : 4
@@ -84,9 +91,10 @@ function createLimb(
 	radius: number,
 	sides: number,
 	isTrunk: boolean,
+	detail = 1,
 ) {
 	const curve = new THREE.CatmullRomCurve3(spine)
-	const rings = isTrunk ? 26 : spine.length
+	const rings = Math.ceil((isTrunk ? 26 : spine.length) * detail)
 	const geometry = new THREE.TubeGeometry(curve, rings, 1, sides)
 	const position = geometry.attributes.position!
 	const uv = geometry.attributes.uv!

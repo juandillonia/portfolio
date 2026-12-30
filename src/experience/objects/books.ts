@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { createCrowd } from '../core/crowd'
 import { magic } from '../core/magic'
 import { createRandom } from '../core/random'
 import levitation from '../shaders/objects/levitation.glsl?raw'
@@ -55,28 +56,28 @@ export function createShelvedBooks(shelves: Shelf[], seed = 7) {
 		}
 	}
 
-	const books = new THREE.InstancedMesh(
-		createBookGeometry(),
-		createLeatherMaterial(),
-		matrices.length,
-	)
-	matrices.forEach((matrix, index) => {
-		books.setMatrixAt(index, matrix)
-		books.setColorAt(index, colors[index]!)
+	return createCrowd({
+		near: createBookGeometry(10),
+		far: createBookGeometry(4),
+		farFrom: 9,
+		material: createLeatherMaterial(),
+		matrices,
+		colors,
+		cell: 4,
+		renderOrder: -1,
 	})
-	books.receiveShadow = true
-	books.renderOrder = -1
-	books.frustumCulled = false
-	return books
 }
 
-/** Libro de 1x1x1 apoyado en y=0, con el lomo redondeado hacia +Z. */
-function createBookGeometry() {
+/**
+ * Libro de 1x1x1 apoyado en y=0, con el lomo redondeado hacia +Z. Conserva
+ * todas las caras: también hay libros acostados y libros que vuelan.
+ */
+function createBookGeometry(roundness: number) {
 	const spine = new THREE.CylinderGeometry(
 		0.5,
 		0.5,
 		1,
-		10,
+		roundness,
 		1,
 		false,
 		-Math.PI / 2,
@@ -86,7 +87,7 @@ function createBookGeometry() {
 	spine.translate(0, 0.5, 0.42)
 	const block = new THREE.BoxGeometry(1, 1, 0.84)
 	block.translate(0, 0.5, 0)
-	return mergeGeometries([spine.toNonIndexed(), block.toNonIndexed()])
+	return mergeGeometries([spine, block])
 }
 
 /** Cuero con filetes dorados en el lomo y hojas claras arriba. */

@@ -84,7 +84,7 @@ export function enableShadows(scene: THREE.Object3D) {
 		if (!mesh.isMesh) return
 		const material = mesh.material as THREE.Material
 		if (material instanceof THREE.ShaderMaterial) return
-		if (material.transparent) return
+		if (material.transparent || !material.colorWrite) return
 		mesh.castShadow = true
 		mesh.receiveShadow = true
 	})

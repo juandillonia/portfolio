@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { breathe } from './breathe'
 import { magic } from './magic'
 
 export interface Reflections {
@@ -10,19 +11,16 @@ export interface Reflections {
 
 /**
  * Fotografía el lugar en las seis direcciones, con las velas prendidas.
- * Así los metales, el vidrio y el agua reflejan la sala de verdad.
+ * Así los metales, el vidrio y el agua reflejan la sala de verdad. Saca una
+ * foto por cuadro: las seis juntas frenarían la página.
  */
-export function captureReflections(
+export async function captureReflections(
 	renderer: THREE.WebGLRenderer,
 	generator: THREE.PMREMGenerator,
 	scene: THREE.Scene,
 	from: THREE.Vector3,
 	size: number,
-): Reflections {
-	const { light, flame } = magic
-	const before = { light: light.value, flame: flame.value }
-	light.value = flame.value = 1
-
+): Promise<Reflections> {
 	const target = new THREE.WebGLCubeRenderTarget(size, {
 		type: THREE.HalfFloatType,
 		generateMipmaps: true,
@@ -30,11 +28,36 @@ export function captureReflections(
 	})
 	const camera = new THREE.CubeCamera(0.2, 60, target)
 	camera.position.copy(from)
-	camera.update(renderer, scene)
+	camera.coordinateSystem = renderer.coordinateSystem
+	camera.updateCoordinateSystem()
+	camera.updateMatrixWorld()
+	for (const [face, eye] of camera.children.entries()) {
+		// Las versiones chicas se calculan una vez, con las seis fotos listas.
+		target.texture.generateMipmaps = face === 5
+		photograph(renderer, scene, eye as THREE.PerspectiveCamera, () =>
+			renderer.setRenderTarget(target, face),
+		)
+		await breathe()
+	}
 
 	const environment = generator.fromCubemap(target.texture).texture
+	return { cube: target.texture, environment }
+}
 
+/** Una foto con todas las velas prendidas, sin que se note en pantalla. */
+function photograph(
+	renderer: THREE.WebGLRenderer,
+	scene: THREE.Scene,
+	camera: THREE.PerspectiveCamera,
+	aim: () => void,
+) {
+	const { light, flame } = magic
+	const before = { light: light.value, flame: flame.value }
+	const previous = renderer.getRenderTarget()
+	light.value = flame.value = 1
+	aim()
+	renderer.render(scene, camera)
+	renderer.setRenderTarget(previous)
 	light.value = before.light
 	flame.value = before.flame
-	return { cube: target.texture, environment }
 }

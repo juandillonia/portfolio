@@ -17,6 +17,8 @@ interface Layer {
 
 const layers: Layer[] = []
 let path = location.pathname
+/** Los ajustes de prueba (`?calidad`, `?medir`) siguen al navegar. */
+const options = location.search
 /** El navegador está yendo hacia atrás y todavía no avisó. */
 let isMoving = false
 
@@ -32,9 +34,9 @@ function syncHistory() {
 		return
 	}
 	while (historyDepth() < layers.length) {
-		history.pushState({ depth: historyDepth() + 1 }, '', path)
+		history.pushState({ depth: historyDepth() + 1 }, '', path + options)
 	}
-	history.replaceState({ depth: layers.length }, '', path)
+	history.replaceState({ depth: layers.length }, '', path + options)
 }
 
 window.addEventListener('popstate', () => {

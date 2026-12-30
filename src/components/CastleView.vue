@@ -7,6 +7,7 @@ import { Experience } from '../experience/experience'
 import LetterScreen from './letter/LetterScreen.vue'
 import MemoryScreen from './memory/MemoryScreen.vue'
 import OfficeHotspots from './OfficeHotspots.vue'
+import SpeedMeter from './SpeedMeter.vue'
 import SpellBook from './SpellBook.vue'
 import ThresholdScreen from './ThresholdScreen.vue'
 import TopBar from './TopBar.vue'
@@ -17,6 +18,9 @@ const { place, experience, portfolio, isReady, isBookOpen, closeBook, goBack } =
 	useJourney()
 const { text, language } = useLanguage()
 useWalkKeys()
+
+/** Con `?medir` en la dirección se ve qué tan fluido va. */
+const isMeasuring = new URLSearchParams(location.search).has('medir')
 
 function handleResize() {
 	experience.value?.resize()
@@ -67,6 +71,7 @@ onBeforeUnmount(() => {
 		</Transition>
 
 		<TopBar />
+		<SpeedMeter v-if="isMeasuring && experience" :experience="experience" />
 		<Transition name="fade">
 			<button
 				v-if="place === 'traveling'"

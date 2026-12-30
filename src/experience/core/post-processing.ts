@@ -107,14 +107,18 @@ export class PostProcessing {
 
 	/**
 	 * Si va lento, resigna un efecto por vez: el desenfoque de lente y
-	 * después la sombra de contacto. Devuelve si quedaba algo por sacar.
+	 * después la sombra de contacto. Devuelve cómo recuperarlo, o `null` si
+	 * ya no quedaba nada por sacar.
 	 */
 	simplify() {
 		const { aperture, shading } = this.lens.uniforms
-		if (aperture!.value > 0) aperture!.value = 0
-		else if (shading!.value > 0) shading!.value = 0
-		else return false
-		return true
+		const effect = [aperture!, shading!].find(({ value }) => value > 0)
+		if (!effect) return null
+		const before = effect.value
+		effect.value = 0
+		return () => {
+			effect.value = before
+		}
 	}
 
 	resize(width: number, height: number, pixelRatio: number) {

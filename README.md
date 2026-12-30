@@ -83,6 +83,7 @@ src/
   buscadores y asistentes de IA. Salen del mismo contenido.
 - `/pergamino` es la versión de lectura, sin 3D.
 - `?calidad=alta`, `media` o `baja` fuerza la calidad gráfica.
+- `?medir` muestra cuadros por segundo, tirones y placa de video.
 
 Con `VITE_PREVIEW=true` se arma una vista previa sin backend: las cartas no
 se mandan y la página lo avisa.

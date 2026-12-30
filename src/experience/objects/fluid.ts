@@ -12,6 +12,11 @@ const NO_CHANGE = new THREE.Vector4(0, 0, 0, 0)
 /** El líquido siempre conserva un velo mínimo de plata. */
 const RESTING_DYE = new THREE.Vector4(0.12, 0, 0, 0)
 
+/** Remolino del agua en reposo. */
+const CALM_SWIRL = 0.35
+/** En reposo, un paso cada dos cuadros. */
+const CALM_STEP = 1 / 40
+
 /** Una gota: dónde cae, con qué impulso y qué deja en el líquido. */
 export interface Splat {
 	x: number
@@ -62,7 +67,7 @@ function createTarget(size: number) {
  */
 export class FluidSimulation {
 	/** Fuerza del remolino. Sube al volcar un recuerdo. */
-	swirl = 0.35
+	swirl = CALM_SWIRL
 	/** Velocidad con la que se borra la tinta. */
 	inkFade = 0.25
 
@@ -72,6 +77,8 @@ export class FluidSimulation {
 	private divergence: THREE.WebGLRenderTarget
 	private quad = new FullScreenQuad()
 	private pending: Splat[] = []
+	/** Tiempo que pasó desde el último paso. */
+	private owed = 0
 	private steps: Record<string, THREE.ShaderMaterial>
 
 	constructor(
@@ -115,7 +122,12 @@ export class FluidSimulation {
 	}
 
 	update(elapsed: number, time: number) {
-		const dt = Math.min(elapsed, 1 / 40)
+		this.owed += elapsed
+		// En calma se mueve tan lento que alcanza con un cuadro por medio.
+		const isCalm = this.swirl <= CALM_SWIRL && !this.pending.length
+		if (isCalm && this.owed < CALM_STEP) return
+		const dt = Math.min(this.owed, 1 / 30)
+		this.owed = 0
 		const previousTarget = this.renderer.getRenderTarget()
 
 		this.addWanderingThreads(dt, time)
