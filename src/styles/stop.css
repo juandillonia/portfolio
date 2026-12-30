@@ -1,0 +1,59 @@
+/* Tipografía compartida por los textos de cada parada de un recuerdo. */
+.stop {
+	display: grid;
+	gap: 1rem;
+}
+
+.stop__title {
+	font: 500 clamp(1.7rem, 3.1vw, 2.9rem) / 1.12 var(--font-title);
+	color: #f3f8fc;
+	text-wrap: balance;
+	text-shadow: 0 0 2rem rgb(120 180 240 / 35%);
+}
+
+.stop__lead {
+	font: italic 400 clamp(1.2rem, 1.7vw, 1.5rem) / 1.35 var(--font-old);
+	color: var(--moon);
+}
+
+.stop__meta {
+	color: var(--silver-dim);
+}
+
+.stop__text {
+	max-width: 60ch;
+}
+
+.stop__list {
+	display: grid;
+	gap: 0.6rem;
+	max-width: 62ch;
+}
+
+.stop__list li {
+	display: grid;
+	grid-template-columns: 1.4rem 1fr;
+}
+
+.stop__list li::before {
+	content: '✦';
+	color: var(--gold);
+	font-size: 0.75rem;
+	line-height: 2.2;
+}
+
+.stop__tags {
+	color: var(--silver-dim);
+}
+
+.stop__link {
+	justify-self: start;
+}
+
+@media (max-width: 899px) {
+	.stop {
+		gap: 0.6rem;
+		font-size: 1.05rem;
+		line-height: 1.45;
+	}
+}

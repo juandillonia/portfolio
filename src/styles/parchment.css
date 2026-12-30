@@ -1,0 +1,47 @@
+/* Pergamino: manchas, bordes quemados y corte irregular, todo en CSS. */
+.parchment {
+	color: var(--sepia);
+	color-scheme: light;
+	background:
+		radial-gradient(
+			circle at 18% 12%,
+			rgb(150 105 45 / 28%),
+			transparent 26%
+		),
+		radial-gradient(
+			circle at 88% 78%,
+			rgb(130 85 30 / 30%),
+			transparent 30%
+		),
+		radial-gradient(
+			ellipse at center,
+			transparent 58%,
+			rgb(105 62 18 / 48%) 100%
+		),
+		var(--parchment);
+	box-shadow: 0 2rem 5rem rgb(0 0 0 / 60%);
+	clip-path: polygon(
+		0.6% 0.4%,
+		14% 0%,
+		31% 0.6%,
+		52% 0.1%,
+		73% 0.7%,
+		90% 0.1%,
+		99.5% 0.6%,
+		100% 17%,
+		99.4% 34%,
+		100% 56%,
+		99.5% 79%,
+		99.8% 99.4%,
+		84% 100%,
+		66% 99.4%,
+		45% 100%,
+		24% 99.5%,
+		8% 100%,
+		0.3% 99.4%,
+		0.6% 78%,
+		0% 58%,
+		0.5% 33%,
+		0% 15%
+	);
+}

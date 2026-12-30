@@ -1,0 +1,34 @@
+import type { Texture } from 'three'
+import type { MemoryId, Portfolio } from '../../../content/types'
+import type { MaterialForge } from '../../core/materials'
+import type { Quality } from '../../core/quality'
+import type { MemoryWorld } from '../stage'
+import { Forest } from './forest'
+import { GreatHall } from './great-hall'
+import { Library } from './library'
+import { MirrorRoom } from './mirror-room'
+
+/** Construye el lugar que corresponde a cada frasco. */
+export async function createMemory(
+	id: MemoryId,
+	portfolio: Portfolio,
+	forge: MaterialForge,
+	environment: Texture,
+	quality: Quality,
+): Promise<MemoryWorld> {
+	switch (id) {
+		case 'experience':
+			return new GreatHall(forge, environment, portfolio.experiences)
+		case 'projects':
+			return new Library(forge, environment, portfolio.projects)
+		case 'hobbies': {
+			const forest = new Forest(forge, quality, portfolio.hobbies)
+			await forest.load()
+			return forest
+		}
+		case 'about': {
+			const skills = portfolio.skills.flatMap((group) => group.items.es)
+			return new MirrorRoom(forge, environment, skills.length)
+		}
+	}
+}

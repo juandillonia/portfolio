@@ -1,0 +1,135 @@
+:root {
+	--ink: #05090d;
+	--ink-soft: rgb(5 9 13 / 72%);
+	--silver: #dbe6ee;
+	--silver-dim: #a3b4c2;
+	--moon: #9cc7f0;
+	--gold: #dcae5e;
+	--parchment: #e4d2a6;
+	--parchment-shade: #c4a970;
+	--sepia: #33200d;
+	--wax: #8d1319;
+
+	--font-title: 'Cinzel', serif;
+	--font-old: 'IM Fell English', serif;
+	--font-body: 'EB Garamond Variable', Garamond, serif;
+	--font-quill: 'Pinyon Script', cursive;
+
+	--edge: clamp(1rem, 3vw, 2.5rem);
+	color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	background: var(--ink);
+	color: var(--silver);
+	font: 400 1.125rem/1.55 var(--font-body);
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd {
+	margin: 0;
+	padding: 0;
+}
+
+ul,
+ol {
+	list-style: none;
+}
+
+button,
+input,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	border: 0;
+	padding: 0;
+	background: none;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+a {
+	color: inherit;
+}
+
+:focus-visible {
+	outline: 2px solid var(--moon);
+	outline-offset: 4px;
+	border-radius: 2px;
+}
+
+/* Con la varita activa, el cursor del sistema se esconde. */
+.has-wand,
+.has-wand * {
+	cursor: none !important;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Botón de plata: contorno fino que se ilumina. */
+.silver-button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.6em;
+	min-height: 2.75rem;
+	padding: 0.45rem 1.25rem;
+	border: 1px solid rgb(156 199 240 / 45%);
+	border-radius: 999px;
+	background: rgb(10 20 30 / 55%);
+	font-size: 1.05rem;
+	text-decoration: none;
+	transition:
+		border-color 0.3s,
+		box-shadow 0.3s,
+		background 0.3s;
+}
+
+.silver-button:hover {
+	border-color: var(--moon);
+	background: rgb(40 70 100 / 45%);
+	box-shadow: 0 0 1.6rem rgb(120 180 240 / 30%);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+	transition: opacity 0.6s;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+	}
+}
