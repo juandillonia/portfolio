@@ -1,8 +1,10 @@
 import { computed, ref, shallowRef } from 'vue'
-import { IS_PREVIEW, LOCAL_CONTENT } from '../content/api'
+import { LOCAL_CONTENT } from '../content/api'
 import type { MemoryId } from '../content/types'
 import type { Experience } from '../experience/experience'
 import type { SpellId } from '../experience/spells/spells'
+import { setHomePath, setPath } from './site-path'
+import { useLanguage } from './use-language'
 
 /**
  * En qué momento del viaje está la persona:
@@ -40,6 +42,8 @@ const loaded = shallowRef(LOCAL_CONTENT)
 
 /** Lo que pidió la dirección con la que se abrió el sitio. */
 let destination = location.pathname
+
+const { language } = useLanguage()
 
 /** Estado y acciones de todo el recorrido. */
 export function useJourney() {
@@ -79,7 +83,7 @@ export function useJourney() {
 		if (place.value !== 'memory') return
 		place.value = 'traveling'
 		stop.value = null
-		setPath('/')
+		setHomePath(language.value)
 		await experience.value!.leaveMemory()
 		memoryId.value = null
 		place.value = 'office'
@@ -119,14 +123,14 @@ export function useJourney() {
 	}
 
 	async function closeLetter() {
-		setPath('/')
+		setHomePath(language.value)
 		place.value = 'office'
 		await experience.value!.goHome()
 	}
 
 	/** La carta ya salió hacia el servidor: ahora parte la lechuza. */
 	async function dispatchOwl() {
-		setPath('/')
+		setHomePath(language.value)
 		place.value = 'traveling'
 		await experience.value!.dispatchOwl()
 		place.value = 'office'
@@ -165,7 +169,7 @@ export function useJourney() {
 
 	/** Vuelve de la versión de lectura al punto de partida. */
 	function closeScroll() {
-		setPath('/')
+		setHomePath(language.value)
 		location.reload()
 	}
 
@@ -205,9 +209,4 @@ export function useJourney() {
 		openScroll,
 		closeScroll,
 	}
-}
-
-function setPath(path: string) {
-	if (IS_PREVIEW) return
-	if (location.pathname !== path) history.replaceState(null, '', path)
 }

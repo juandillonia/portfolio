@@ -6,46 +6,37 @@
 			name="viewport"
 			content="width=device-width, initial-scale=1, viewport-fit=cover"
 		/>
-		<title>Juan Cruz Dillon · Frontend Engineer</title>
-		<meta
-			name="description"
-			content="Portfolio de Juan Cruz Dillon, Frontend Engineer enfocado en Vue.js. Entrá al pensadero y recorré su experiencia, sus proyectos y sus hobbies."
-		/>
+		<!-- seo:head -->
 		<meta name="theme-color" content="#05090d" />
-		<meta property="og:type" content="website" />
-		<meta
-			property="og:title"
-			content="Juan Cruz Dillon · Frontend Engineer"
-		/>
-		<meta
-			property="og:description"
-			content="Mis recuerdos están guardados en un pensadero. Encendé tu varita para entrar."
-		/>
-		<meta property="og:url" content="https://juancruzdillon.com.ar/" />
+		<meta property="og:type" content="profile" />
 		<meta
 			property="og:image"
 			content="https://juancruzdillon.com.ar/portada.jpg"
 		/>
 		<meta name="twitter:card" content="summary_large_image" />
-		<link rel="canonical" href="https://juancruzdillon.com.ar/" />
 		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-		<script type="application/ld+json">
-			{
-				"@context": "https://schema.org",
-				"@type": "Person",
-				"name": "Juan Cruz Dillon",
-				"jobTitle": "Frontend Engineer",
-				"url": "https://juancruzdillon.com.ar/",
-				"sameAs": ["https://www.linkedin.com/in/juancruzdillon"]
-			}
+		<!-- Con JavaScript se ve el despacho; sin él, el resumen en texto. -->
+		<script>
+			document.documentElement.classList.add('has-js')
 		</script>
+		<style>
+			.has-js #resumen {
+				display: none;
+			}
+			#resumen {
+				display: grid;
+				gap: 0.75rem;
+				max-width: 45rem;
+				margin: auto;
+				padding: 2rem 1.25rem;
+			}
+		</style>
 	</head>
 	<body>
 		<div id="app"></div>
-		<noscript>
-			Juan Cruz Dillon, Frontend Engineer. Este sitio necesita JavaScript.
-			LinkedIn: linkedin.com/in/juancruzdillon
-		</noscript>
+		<main id="resumen">
+			<!-- seo:resumen -->
+		</main>
 		<script type="module" src="/src/main.ts"></script>
 	</body>
 </html>

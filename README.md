@@ -34,6 +34,7 @@ src/
 │   ├── fallback.json   Copia local de tu experiencia y proyectos
 │   ├── ui-text.ts      Botones y mensajes, en los dos idiomas
 │   └── api.ts          Pedidos al backend
+├── seo/            Lo que leen Google y las IA (se arma al compilar)
 ├── composables/    Estado que comparten los componentes
 │   ├── use-journey.ts  En qué lugar está la persona y a dónde puede ir
 │   ├── use-walk-keys.ts Caminar con W y S
@@ -74,6 +75,9 @@ src/
 
 - `/experiencia`, `/proyectos`, `/hobbies`, `/sobre-mi` y `/lechuza` llevan
   directo a cada lugar.
+- `/en.html` abre el sitio en inglés.
+- `/sitemap.xml`, `/robots.txt`, `/llms.txt` y `/llms-en.txt` son para
+  buscadores y asistentes de IA. Salen del mismo contenido.
 - `/pergamino` es la versión de lectura, sin 3D.
 - `?calidad=alta`, `media` o `baja` fuerza la calidad gráfica.
 

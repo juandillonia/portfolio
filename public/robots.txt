@@ -1,0 +1,18 @@
+# Buscadores y asistentes de IA: pueden leer todo el sitio.
+User-agent: *
+User-agent: Googlebot
+User-agent: Google-Extended
+User-agent: Bingbot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: GPTBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: ClaudeBot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+Allow: /
+# Los CV tienen datos personales: se descargan, pero no se indexan.
+Disallow: /api/cv/
+
+Sitemap: https://juancruzdillon.com.ar/sitemap.xml
