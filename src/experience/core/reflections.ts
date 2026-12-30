@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { breathe } from './breathe'
+import { gpuDone } from './breathe'
 import { magic } from './magic'
 
 export interface Reflections {
@@ -37,10 +37,11 @@ export async function captureReflections(
 		photograph(renderer, scene, eye as THREE.PerspectiveCamera, () =>
 			renderer.setRenderTarget(target, face),
 		)
-		await breathe()
+		await gpuDone(renderer)
 	}
 
 	const environment = generator.fromCubemap(target.texture).texture
+	await gpuDone(renderer)
 	return { cube: target.texture, environment }
 }
 

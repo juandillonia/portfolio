@@ -36,7 +36,8 @@ export class PostProcessing {
 	/** Distancia a la que la cámara tiene el foco, en metros. */
 	focus = 6
 
-	private film: THREE.WebGLRenderTarget
+	/** Donde se filma la escena, antes de los efectos. */
+	readonly film: THREE.WebGLRenderTarget
 	private occlusion: LayerPass
 	private veil: LayerPass
 	private ink: LayerPass

@@ -13,6 +13,8 @@ interface Limb {
 
 /** Cuánto se tuerce cada tramo de una rama. */
 const TWIST = 0.34
+/** Con esto alcanza para medir una rama; three.js usa 200 siempre. */
+const LENGTH_STEPS = 40
 /** Las ramas finas buscan la luz, hacia arriba. */
 const UPWARD = 0.1
 
@@ -94,6 +96,7 @@ function createLimb(
 	detail = 1,
 ) {
 	const curve = new THREE.CatmullRomCurve3(spine)
+	curve.arcLengthDivisions = LENGTH_STEPS
 	const rings = Math.ceil((isTrunk ? 26 : spine.length) * detail)
 	const geometry = new THREE.TubeGeometry(curve, rings, 1, sides)
 	const position = geometry.attributes.position!

@@ -7,7 +7,7 @@ import {
 	enableShadows,
 	LightDimmer,
 } from '../../core/lights'
-import { breathe } from '../../core/breathe'
+import { breathe, createPacer } from '../../core/breathe'
 import { makeLevitable } from '../../core/levitation'
 import type { MaterialForge } from '../../core/materials'
 import type { Quality } from '../../core/quality'
@@ -74,7 +74,7 @@ export class Library implements MemoryWorld {
 	async build() {
 		this.buildShell()
 		await breathe()
-		this.buildBookcases()
+		await this.buildBookcases()
 		await breathe()
 		this.buildCandles()
 		enableShadows(this.scene)
@@ -193,7 +193,9 @@ export class Library implements MemoryWorld {
 		this.scene.add(mergeStatic(ribs))
 	}
 
-	private buildBookcases() {
+	private async buildBookcases() {
+		const pace = createPacer()
+		const lanterns = { [-1]: createLantern(-1), [1]: createLantern(1) }
 		const wood = this.forge.create('wood')
 		const furniture = new THREE.Group()
 		const shelves: Shelf[] = []
@@ -201,13 +203,14 @@ export class Library implements MemoryWorld {
 		const step = CASE_LENGTH + CASE_GAP
 		let number = 0
 		for (let z = 7 - step / 2; z > 7 - this.length; z -= step) {
-			for (const side of [-1, 1]) {
+			await pace()
+			for (const side of [-1, 1] as const) {
 				const bookcase = createTallCase(wood, shelves, side, z)
 				furniture.add(bookcase)
 
 				// Entre una estantería y la otra, un farol de hierro.
 				const x = side * (AISLE_WIDTH / 2 - 0.2)
-				const lantern = new THREE.Mesh(createLantern(side), IRON)
+				const lantern = new THREE.Mesh(lanterns[side], IRON)
 				lantern.position.set(x, 2.75, z - step / 2)
 				furniture.add(lantern)
 				flames.push({
@@ -223,8 +226,10 @@ export class Library implements MemoryWorld {
 				}
 			}
 		}
+		await breathe()
+		this.scene.add(mergeStatic(furniture))
+		await breathe()
 		this.scene.add(
-			mergeStatic(furniture),
 			// Los libros van primero: tapan casi todo el mueble de atrás.
 			createShelvedBooks([...shelves, ...this.floorPiles()], 99),
 			new Candles(flames, { flameSize: 0.2 }).group,

@@ -48,12 +48,14 @@ export async function createMemory(
 		}
 		case 'about': {
 			const skills = portfolio.skills.flatMap((group) => group.items.es)
-			return new MirrorRoom(
-				forge,
-				environment,
-				quality,
-				skills.length,
-				STUDIES_TITLE,
+			return built(
+				new MirrorRoom(
+					forge,
+					environment,
+					quality,
+					skills.length,
+					STUDIES_TITLE,
+				),
 			)
 		}
 	}

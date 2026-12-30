@@ -11,11 +11,13 @@ const props = defineProps<{ experience: Experience }>()
 /** Un tirón que se nota: tres cuadros perdidos seguidos (ms). */
 const STUTTER = 50
 const ROUND = 1000
+/** Cuántos tirones se listan: los más largos. */
+const LISTED = 5
 
 const report = ref('Midiendo…')
 let frames: number[] = []
-let stutters = 0
-let worst = 0
+let stutters: { time: number; during: string }[] = []
+let activity = 'inicio'
 let last = performance.now()
 let roundStart = last
 let request = 0
@@ -24,21 +26,24 @@ function measure(now: number) {
 	const elapsed = now - last
 	last = now
 	frames.push(elapsed)
-	if (elapsed > STUTTER) stutters++
-	worst = Math.max(worst, elapsed)
+	if (elapsed > STUTTER) stutters.push({ time: elapsed, during: activity })
+	activity = props.experience.describe().activity
 	if (now - roundStart > ROUND) summarize(now)
 	request = requestAnimationFrame(measure)
 }
 
 function summarize(now: number) {
 	const perSecond = (frames.length * 1000) / (now - roundStart)
-	const { gpu, quality, size, lowered, isLoading } =
-		props.experience.describe()
+	const { gpu, quality, size, lowered } = props.experience.describe()
+	const worst = stutters.toSorted((a, b) => b.time - a.time).slice(0, LISTED)
 	report.value = [
 		`${perSecond.toFixed(0)} cuadros por segundo`,
-		`${stutters} tirones, el peor de ${worst.toFixed(0)} ms`,
+		`${stutters.length} tirones`,
+		...worst.map(
+			({ time, during }) => `  ${time.toFixed(0)} ms: ${during}`,
+		),
 		`calidad ${quality}, ${size}, bajó ${lowered} veces`,
-		isLoading ? 'preparando recuerdos' : 'todo cargado',
+		`ahora: ${activity}`,
 		gpu,
 	].join('\n')
 	frames = []

@@ -7,7 +7,7 @@ import {
 	enableShadows,
 	LightDimmer,
 } from '../../core/lights'
-import { breathe } from '../../core/breathe'
+import { breathe, createPacer } from '../../core/breathe'
 import { createCrowd } from '../../core/crowd'
 import { magic } from '../../core/magic'
 import type { MaterialForge } from '../../core/materials'
@@ -52,7 +52,7 @@ export class GreatHall implements MemoryWorld {
 	hotspots!: THREE.Vector3[]
 
 	private stops: number
-	private banners!: Banner[]
+	private banners: Banner[] = []
 	private candles!: Candles
 	private travelingLights = new THREE.Group()
 	private dimmer!: LightDimmer
@@ -76,7 +76,7 @@ export class GreatHall implements MemoryWorld {
 	async build() {
 		this.buildShell()
 		await breathe()
-		this.buildBays()
+		await this.buildBays()
 		await breathe()
 		this.buildRoof()
 		await breathe()
@@ -84,7 +84,8 @@ export class GreatHall implements MemoryWorld {
 		await breathe()
 		this.candles = this.buildFloatingCandles()
 		enableShadows(this.scene)
-		this.banners = this.experiences.map((job, index) => {
+		for (const [index, job] of this.experiences.entries()) {
+			await breathe()
 			const banner = new Banner(job.company, index)
 			const side = index % 2 ? 1 : -1
 			banner.object.position.set(
@@ -94,8 +95,8 @@ export class GreatHall implements MemoryWorld {
 			)
 			banner.object.rotation.y = -side * BANNER_TURN
 			this.scene.add(banner.object)
-			return banner
-		})
+			this.banners.push(banner)
+		}
 		this.hotspots = this.banners.map(({ object }) =>
 			object.position.clone().setY(BANNER_HEIGHT + 0.6),
 		)
@@ -223,18 +224,21 @@ export class GreatHall implements MemoryWorld {
 	}
 
 	/** Ventanales, columnas y antorchas que se repiten a lo largo. */
-	private buildBays() {
+	private async buildBays() {
+		const pace = createPacer()
 		const carved = this.forge.create('carved', 1, 6)
 		const frame = createArchFrame(1.9, 5.2, 0.2, 0.2)
 		const tracery = createTracery(1.9, 5.2)
 		const column = createColumn()
+		const sconces = { [-1]: createSconce(-1), [1]: createSconce(1) }
 		const bays = new THREE.Group()
 		const torches: CandleSpot[] = []
 
 		const bayCount = Math.floor(this.length / BAY_LENGTH)
 		for (let bay = 0; bay <= bayCount; bay++) {
+			await pace()
 			const z = 10 - bay * BAY_LENGTH
-			for (const side of [-1, 1]) {
+			for (const side of [-1, 1] as const) {
 				const wallX = side * (HALL_WIDTH / 2 - 0.03)
 				const pillar = new THREE.Mesh(column, carved)
 				pillar.position.set(wallX, 0, z)
@@ -254,7 +258,7 @@ export class GreatHall implements MemoryWorld {
 					stone.rotation.copy(pane.rotation)
 					bays.add(stone)
 				}
-				const torch = new THREE.Mesh(createSconce(side), IRON)
+				const torch = new THREE.Mesh(sconces[side], IRON)
 				torch.position.set(wallX - side * 0.28, 2.6, z)
 				bays.add(torch)
 				torches.push({
@@ -264,6 +268,7 @@ export class GreatHall implements MemoryWorld {
 				})
 			}
 		}
+		await breathe()
 		this.scene.add(
 			mergeStatic(bays),
 			new Candles(torches, { flameSize: 0.62 }).group,

@@ -14,6 +14,7 @@ import roughFrag from '../shaders/materials/bake-rough.frag.glsl?raw'
 import rock from '../shaders/materials/rock.glsl?raw'
 import stone from '../shaders/materials/stone.glsl?raw'
 import wood from '../shaders/materials/wood.glsl?raw'
+import { gpuDone } from './breathe'
 import { compileMaterials } from './warm-up'
 
 /**
@@ -114,8 +115,9 @@ export class MaterialForge {
 			wrapS: THREE.RepeatWrapping,
 			wrapT: THREE.RepeatWrapping,
 		})
-		const previous = this.renderer.getRenderTarget()
-		names.forEach((name, i) => {
+		for (const [i, name] of names.entries()) {
+			// Una textura por vez: entre una y otra, la animación sigue.
+			const previous = this.renderer.getRenderTarget()
 			const maps = this.baked.get(name)!
 			this.draw(surfaces[i]!, relief)
 			this.heightMap.value = relief.texture
@@ -125,8 +127,9 @@ export class MaterialForge {
 			this.draw(normal, maps.normal)
 			this.draw(rough, maps.rough)
 			surfaces[i]!.dispose()
-		})
-		this.renderer.setRenderTarget(previous)
+			this.renderer.setRenderTarget(previous)
+			await gpuDone(this.renderer)
+		}
 		relief.dispose()
 	}
 

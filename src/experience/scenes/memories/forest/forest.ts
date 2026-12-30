@@ -242,9 +242,11 @@ export class Forest implements MemoryWorld {
 				slot.updateMatrix()
 				matrices.push(slot.matrix.clone())
 			}
+			const near = createTree(seed)
+			await breathe()
 			this.scene.add(
 				createCrowd({
-					near: createTree(seed),
+					near,
 					far: createTree(seed, true),
 					farFrom: 13,
 					material: bark,

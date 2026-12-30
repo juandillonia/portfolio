@@ -15,6 +15,8 @@ import { Pace } from './core/pace'
 import { PostProcessing } from './core/post-processing'
 import { detectQuality, type Quality } from './core/quality'
 import { updatePointScale } from './core/screen'
+import { haste } from './core/breathe'
+import { rehearse } from './core/rehearsal'
 import { compileMaterials } from './core/warm-up'
 import { createMemory } from './scenes/memories/create-memory'
 import { Office } from './scenes/office/office'
@@ -109,6 +111,8 @@ export class Experience {
 	private sacrifices: (() => void)[] = []
 	/** Recuerdos que se están preparando ahora mismo. */
 	private loading = 0
+	/** Qué se está preparando, para el medidor de `?medir`. */
+	private step = 'inicio, antes de Lumos'
 	private isPaused = false
 
 	constructor(
@@ -172,12 +176,14 @@ export class Experience {
 			compileMaterials(this.renderer, [
 				...this.post.materials,
 				...this.office.pensieve.materials,
+				this.sparks.material,
 			]),
 		])
 		await this.office.reflectRoom(
 			this.reflector,
 			this.quality.reflectionSize,
 		)
+		this.step = ''
 		this.renderer.setAnimationLoop((now) => this.frame(now))
 	}
 
@@ -205,7 +211,10 @@ export class Experience {
 
 	/** Entra al recuerdo y avisa cuando ya se puede recorrer. */
 	async enterMemory(id: MemoryId) {
-		const memory = await this.loadMemory(id)
+		haste.value = true
+		const memory = await this.loadMemory(id).finally(() => {
+			haste.value = false
+		})
 		this.memory = memory
 		this.progress = 0
 		this.officeStride = 0
@@ -522,6 +531,7 @@ export class Experience {
 	}
 
 	private async buildMemory(id: MemoryId) {
+		this.step = `armar ${id}`
 		const memory = await createMemory(
 			id,
 			this.portfolio,
@@ -531,10 +541,19 @@ export class Experience {
 		)
 		this.lightsOf(memory)
 		this.aimPreview(memory)
-		await Promise.all([
-			this.renderer.compileAsync(memory.scene, this.previewCamera),
-			this.forge.finish(),
-		])
+		this.step = `texturas de ${id}`
+		await this.forge.finish()
+		const { scene } = memory
+		// Un lugar sin reflejos usa otros shaders: se le prestan los del
+		// despacho, apagados, para no compilar dos veces.
+		const intensity = scene.environmentIntensity
+		if (!scene.environment) {
+			scene.environment = this.environment
+			scene.environmentIntensity = 0
+		}
+		this.step = `ensayar ${id}`
+		await rehearse(this.renderer, scene, this.previewCamera, this.post.film)
+		this.step = `reflejos de ${id}`
 		// Cada lugar se refleja a sí mismo en sus metales y sus pisos.
 		const { environment } = await captureReflections(
 			this.renderer,
@@ -543,10 +562,9 @@ export class Experience {
 			this.previewCamera.position,
 			this.quality.reflectionSize,
 		)
-		memory.scene.environment = environment
-		// Con reflejos algunos materiales cambian: se preparan ya, y no en
-		// pleno cuadro al entrar.
-		await this.renderer.compileAsync(memory.scene, this.previewCamera)
+		scene.environment = environment
+		scene.environmentIntensity = intensity
+		this.step = ''
 		return memory
 	}
 
@@ -602,7 +620,7 @@ export class Experience {
 			quality: this.quality.name,
 			size: `${width}x${height}`,
 			lowered: this.sacrifices.length,
-			isLoading: this.loading > 0,
+			activity: this.step || (this.memory ? 'recuerdo' : 'despacho'),
 		}
 	}
 

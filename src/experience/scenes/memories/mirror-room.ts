@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { breathe } from '../../core/breathe'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { MIRROR_GRADE } from '../../core/grade'
 import {
@@ -62,13 +63,13 @@ export class MirrorRoom implements MemoryWorld {
 		...this.hotspots.slice(1),
 	]
 
-	private dimmer: LightDimmer
+	private dimmer!: LightDimmer
 	/** 0 = solo niebla, 1 = la constelación de habilidades completa. */
 	private reveal = { value: 0 }
 	private openStop: number | null = null
 	private hoveredStop: number | null = null
 	private armillary = new Armillary()
-	private studies: MagicBook
+	private studies!: MagicBook
 	private pageLight = createPageLight()
 	private stars: THREE.Vector3[] = []
 	/** Cuánto se formó la foto dentro del espejo. */
@@ -80,21 +81,27 @@ export class MirrorRoom implements MemoryWorld {
 	constructor(
 		private forge: MaterialForge,
 		environment: THREE.Texture,
-		quality: Quality,
-		skillCount: number,
-		studiesTitle: string,
+		private quality: Quality,
+		private skillCount: number,
+		private studiesTitle: string,
 	) {
 		this.scene.background = new THREE.Color(0x020306)
 		this.scene.fog = new THREE.FogExp2(0x070a12, 0.05)
 		this.scene.environment = environment
 		this.scene.environmentIntensity = 0.55
+	}
 
+	/** Arma la sala por partes, para no frenar la animación. */
+	async build() {
+		const { quality } = this
 		this.buildRoom()
+		await breathe()
 		this.buildMirror()
+		await breathe()
 		enableShadows(this.scene)
-		this.buildConstellation(skillCount)
+		this.buildConstellation(this.skillCount)
 		this.buildCandles()
-		this.studies = new MagicBook(studiesTitle, 4)
+		this.studies = new MagicBook(this.studiesTitle, 4)
 		this.studies.object.position.copy(this.hotspots[STUDIES_STOP]!)
 		this.studies.object.rotation.y = -0.5
 		this.buildPedestal()
