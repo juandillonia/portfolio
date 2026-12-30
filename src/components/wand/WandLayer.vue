@@ -15,7 +15,8 @@ const NAME_TIME = 2200
 const TAP_LENGTH = 14
 
 const { experience, castSpell, place, openStop } = useJourney()
-const surface = ref<HTMLCanvasElement>()
+const surface = ref<HTMLElement>()
+const drawing = ref<HTMLCanvasElement>()
 const wand = ref<SVGElement>()
 const spellName = ref('')
 
@@ -43,7 +44,7 @@ function handleMove(event: PointerEvent) {
 		// La varita se inclina según la mitad de la pantalla en que está.
 		const tilt = (x / innerWidth - 0.5) * -34
 		wand.value.style.transform = `translate(${x}px, ${y}px) rotate(${tilt}deg)`
-		if (!stroke && Math.random() < 0.25) trail.emit(x, y, 1)
+		if (!stroke && Math.random() < 0.25) experience.value?.spark(x, y)
 	}
 	if (stroke) {
 		stroke.push({ x, y })
@@ -88,7 +89,7 @@ function handleKey(event: KeyboardEvent) {
 }
 
 onMounted(() => {
-	trail = new SparkTrail(surface.value!)
+	trail = new SparkTrail(drawing.value!)
 	window.addEventListener('pointermove', handleMove)
 	window.addEventListener('keydown', handleKey)
 	document.documentElement.classList.toggle('has-wand', hasMouse)
@@ -104,14 +105,16 @@ onBeforeUnmount(() => {
 
 <template>
 	<div class="wand-layer">
-		<canvas
+		<div
 			ref="surface"
 			class="wand-layer__surface"
 			aria-hidden="true"
 			@pointerdown="startStroke"
 			@pointerup="endStroke"
 			@pointercancel="endStroke"
-		/>
+		>
+			<canvas ref="drawing" class="wand-layer__drawing" hidden />
+		</div>
 		<Transition name="spell">
 			<p v-if="spellName" class="wand-layer__name" role="status">
 				{{ spellName }}
@@ -163,6 +166,12 @@ onBeforeUnmount(() => {
 	height: 100%;
 }
 
+.wand-layer__drawing {
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+
 .wand-layer__surface {
 	touch-action: none;
 }
@@ -191,7 +200,8 @@ onBeforeUnmount(() => {
 	overflow: visible;
 	transform-origin: 0 0;
 	pointer-events: none;
-	filter: drop-shadow(0 6px 8px rgb(0 0 0 / 55%));
+	/* En su propia capa se mueve sin volver a dibujarse. */
+	will-change: transform;
 }
 
 .spell-enter-active,

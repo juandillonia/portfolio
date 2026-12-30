@@ -73,6 +73,8 @@ function track(id: HotspotId) {
 	left: 0;
 	width: 0;
 	height: 0;
+	/* En su propia capa se mueve sin volver a dibujarse. */
+	will-change: transform;
 }
 
 /* El área de clic sube para abarcar también el frasco. */

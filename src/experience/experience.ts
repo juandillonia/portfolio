@@ -12,7 +12,7 @@ import { HIDDEN_IN_WATER } from './core/layers'
 import { magic } from './core/magic'
 import { MaterialForge } from './core/materials'
 import { PostProcessing } from './core/post-processing'
-import { detectQuality } from './core/quality'
+import { detectQuality, type Quality } from './core/quality'
 import { updatePointScale } from './core/screen'
 import { compileMaterials } from './core/warm-up'
 import { createMemory } from './scenes/memories/create-memory'
@@ -22,6 +22,7 @@ import { diveIn, moveTo, riseOut, type DiveContext } from './sequences/dive'
 import { sendOwl } from './sequences/owl-post'
 import { SpellCaster } from './spells/spell-caster'
 import type { SpellId } from './spells/spells'
+import { WandSparks } from './spells/wand-sparks'
 
 /** Lugares del despacho que llevan una etiqueta en pantalla. */
 export type HotspotId = MemoryId | 'owl' | `stop-${number}` | 'detail'
@@ -43,11 +44,18 @@ const TOUCH_REACH = 1.05
 /** Etiquetas más lejanas que esto no se muestran. */
 const LABEL_DISTANCE = 13
 /** Si un cuadro tarda más que esto (ms), se baja la resolución. */
-const SLOW_FRAME = 21
+const SLOW_FRAME = 19
 /** Duración a la que se apunta: 60 cuadros por segundo. */
 const GOOD_FRAME = 16
 const FRAMES_TO_JUDGE = 24
 const MIN_PIXEL_RATIO = 0.6
+
+function gpuNameOf(renderer: THREE.WebGLRenderer) {
+	const gl = renderer.getContext()
+	const info = gl.getExtension('WEBGL_debug_renderer_info')
+	const name = info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER
+	return String(gl.getParameter(name))
+}
 
 /**
  * Fachada de todo lo 3D. La interfaz (Vue) solo habla con esta clase:
@@ -55,7 +63,7 @@ const MIN_PIXEL_RATIO = 0.6
  */
 export class Experience {
 	readonly audio = new AudioEngine()
-	private readonly quality = detectQuality()
+	private readonly quality: Quality
 	private readonly reducedMotion = matchMedia(
 		'(prefers-reduced-motion: reduce)',
 	).matches
@@ -68,6 +76,7 @@ export class Experience {
 	private rig = new CameraRig()
 	private office: Office
 	private caster: SpellCaster
+	private sparks = new WandSparks(magic.time)
 
 	private stage: Stage
 	private memories = new Map<MemoryId, Promise<MemoryWorld>>()
@@ -103,6 +112,7 @@ export class Experience {
 			antialias: false,
 			powerPreference: 'high-performance',
 		})
+		this.quality = detectQuality(gpuNameOf(this.renderer))
 		this.renderer.shadowMap.enabled = true
 		this.renderer.shadowMap.type = THREE.PCFShadowMap
 		// El color final lo resuelve el último paso de imagen.
@@ -298,6 +308,11 @@ export class Experience {
 		this.post.wand.set((x + 1) / 2, (y + 1) / 2)
 	}
 
+	/** Chispa de la varita, en píxeles de la pantalla. */
+	spark(x: number, y: number) {
+		this.sparks.emit(x, y)
+	}
+
 	highlightVial(id: MemoryId | null) {
 		for (const [vialId, vial] of this.office.vials) {
 			vial.isHovered = vialId === id
@@ -320,6 +335,7 @@ export class Experience {
 		this.renderer.setSize(width, height, false)
 		this.post.resize(width, height, this.pixelRatio)
 		this.rig.resize(width, height)
+		this.sparks.resize(width, height, this.pixelRatio)
 		updatePointScale(height, this.pixelRatio)
 		this.office.resize(width, height)
 	}
@@ -350,6 +366,7 @@ export class Experience {
 		this.post.setGrade(this.stage.grade)
 		this.post.focus = this.focusDistance(dt)
 		this.post.render(this.stage.scene, this.rig.camera)
+		this.sparks.render(this.renderer)
 	}
 
 	/** El foco sigue a lo que mira la cámara, con la demora de un lente. */
@@ -561,9 +578,11 @@ export class Experience {
 		const middle = FRAMES_TO_JUDGE >> 1
 		const typical = this.frameCosts.sort((a, b) => a - b)[middle]!
 		this.frameCosts.length = 0
-		if (typical <= SLOW_FRAME || this.pixelRatio <= MIN_PIXEL_RATIO) return
+		if (typical <= SLOW_FRAME) return
 
-		this.post.simplify()
+		// Primero se resignan efectos; la nitidez, después.
+		if (this.post.simplify()) return
+		if (this.pixelRatio <= MIN_PIXEL_RATIO) return
 		// El costo va con la cantidad de píxeles: ancho por alto.
 		const ideal = Math.sqrt(GOOD_FRAME / typical)
 		this.pixelRatio = Math.max(

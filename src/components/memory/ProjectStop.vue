@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useLanguage } from '../../composables/use-language'
 import type { Project } from '../../content/types'
 import '../../styles/stop.css'
 
-defineProps<{ project: Project }>()
+const props = defineProps<{ project: Project }>()
 const { text, translate } = useLanguage()
+const isCode = computed(() => props.project.url.includes('github.com'))
 </script>
 
 <template>
@@ -18,7 +20,7 @@ const { text, translate } = useLanguage()
 				target="_blank"
 				rel="noopener"
 			>
-				{{ text.visitSite }}
+				{{ isCode ? text.seeCode : text.visitSite }}
 			</a>
 		</header>
 		<p class="stop__lead">{{ translate(project.tagline) }}</p>

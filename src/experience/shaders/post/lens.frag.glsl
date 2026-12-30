@@ -3,6 +3,8 @@ varying vec2 vUv;
 uniform sampler2D tScene, tShade;
 uniform vec2 texel;
 uniform float focus, aperture, aspect;
+// 1 = con sombra de contacto, 0 = sin ella (equipos lentos).
+uniform float shading;
 
 // Promedia la sombra solo entre puntos a una distancia parecida.
 float softShade(vec2 uv, float depth) {
@@ -46,6 +48,8 @@ float calm(vec3 color) {
 
 vec3 developed(vec2 uv, float depth) {
 	vec3 color = filmAt(uv);
+	if (shading < .5)
+		return color;
 	float light = dot(color, vec3(.3, .59, .11));
 	// Las llamas y la magia no se oscurecen.
 	float shade = mix(softShade(uv, depth), 1., smoothstep(.7, 1.8, light));
@@ -57,7 +61,7 @@ void main() {
 	float depth = texture2D(tShade, vUv).g;
 	vec3 color = developed(vUv, depth);
 #ifdef DEPTH_OF_FIELD
-	float radius = blurAt(depth);
+	float radius = aperture > 0. ? blurAt(depth) : 0.;
 	if (radius > .0006) {
 		float weight = calm(color);
 		float turn = turnAt(gl_FragCoord.xy);

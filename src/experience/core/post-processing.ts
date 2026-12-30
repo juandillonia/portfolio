@@ -105,9 +105,16 @@ export class PostProcessing {
 		return [this.veil.material, this.ink.material]
 	}
 
-	/** Saca el desenfoque de lente: lo primero que se resigna si va lento. */
+	/**
+	 * Si va lento, resigna un efecto por vez: el desenfoque de lente y
+	 * después la sombra de contacto. Devuelve si quedaba algo por sacar.
+	 */
 	simplify() {
-		this.lens.uniforms.aperture!.value = 0
+		const { aperture, shading } = this.lens.uniforms
+		if (aperture!.value > 0) aperture!.value = 0
+		else if (shading!.value > 0) shading!.value = 0
+		else return false
+		return true
 	}
 
 	resize(width: number, height: number, pixelRatio: number) {
@@ -140,7 +147,8 @@ export class PostProcessing {
 	render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
 		this.renderer.setRenderTarget(this.film)
 		this.renderer.render(scene, camera)
-		this.castShade(camera)
+		// Sin sombra ni desenfoque, la distancia de cada punto no hace falta.
+		if (this.lens.uniforms.shading!.value > 0) this.castShade(camera)
 
 		const { effects } = this
 		if (effects.memory > 0) this.veil.render(this.renderer)
@@ -177,7 +185,8 @@ export class PostProcessing {
 				tShade: { value: null },
 				texel: { value: new THREE.Vector2() },
 				focus: { value: 6 },
-				aperture: { value: 0.022 },
+				aperture: { value: quality.depthOfField ? 0.022 : 0 },
+				shading: { value: 1 },
 				aspect: { value: 1 },
 			},
 		})

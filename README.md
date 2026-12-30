@@ -75,7 +75,7 @@ src/
 - `/experiencia`, `/proyectos`, `/hobbies`, `/sobre-mi` y `/lechuza` llevan
   directo a cada lugar.
 - `/pergamino` es la versión de lectura, sin 3D.
-- `?calidad=alta` o `?calidad=baja` fuerza la calidad gráfica.
+- `?calidad=alta`, `media` o `baja` fuerza la calidad gráfica.
 
 Con `VITE_PREVIEW=true` se arma una vista previa sin backend: las cartas no
 se mandan y la página lo avisa.

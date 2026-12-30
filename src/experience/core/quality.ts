@@ -1,6 +1,6 @@
 /** Ajustes que dependen de la potencia del dispositivo. */
 export interface Quality {
-	name: 'high' | 'low'
+	name: 'high' | 'medium' | 'low'
 	maxPixelRatio: number
 	antialiasSamples: number
 	textureSize: number
@@ -39,6 +39,24 @@ const HIGH: Quality = {
 	smokeSteps: 26,
 }
 
+/** Computadora con la placa integrada en el procesador. */
+const MEDIUM: Quality = {
+	...HIGH,
+	name: 'medium',
+	maxPixelRatio: 1,
+	antialiasSamples: 2,
+	shadowSize: 1024,
+	waveSize: 160,
+	fluidSize: 128,
+	fluidIterations: 9,
+	patronusParticles: 9000,
+	occlusionSamples: 8,
+	depthOfField: false,
+	reflectionSize: 128,
+	mirrorSize: 512,
+	smokeSteps: 16,
+}
+
 const LOW: Quality = {
 	name: 'low',
 	maxPixelRatio: 1.25,
@@ -56,12 +74,24 @@ const LOW: Quality = {
 	smokeSteps: 14,
 }
 
-/** Se puede forzar con `?calidad=alta` o `?calidad=baja` en la URL. */
-export function detectQuality(): Quality {
+const FORCED: Record<string, Quality> = {
+	alta: HIGH,
+	media: MEDIUM,
+	baja: LOW,
+}
+/** Placas de video que pueden con todo. */
+const STRONG_GPU = /nvidia|geforce|quadro|radeon (rx|pro)|arc|apple m\d/i
+
+/**
+ * Se puede forzar con `?calidad=alta`, `media` o `baja` en la URL. Es el
+ * punto de partida: si va lento, la imagen se simplifica sola.
+ */
+export function detectQuality(gpuName: string): Quality {
 	const forced = new URLSearchParams(location.search).get('calidad')
-	if (forced) return forced === 'alta' ? HIGH : LOW
+	if (forced && FORCED[forced]) return FORCED[forced]
 
 	const isTouch = matchMedia('(pointer: coarse)').matches
 	const fewCores = (navigator.hardwareConcurrency ?? 8) <= 4
-	return isTouch || fewCores ? LOW : HIGH
+	if (isTouch || fewCores) return LOW
+	return STRONG_GPU.test(gpuName) ? HIGH : MEDIUM
 }

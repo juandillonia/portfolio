@@ -17,7 +17,10 @@ interface TrailPoint {
 
 const GRAVITY = 90
 
-/** Dibuja en un canvas 2D la estela de luz y las chispas de la varita. */
+/**
+ * Dibuja en un canvas 2D el trazo de un hechizo y sus chispas. El canvas
+ * solo se muestra mientras hay algo encendido.
+ */
 export class SparkTrail {
 	private pen: CanvasRenderingContext2D
 	private sparks: Spark[] = []
@@ -86,6 +89,7 @@ export class SparkTrail {
 	/** El dibujo se detiene solo cuando no queda nada encendido. */
 	private wake() {
 		if (this.frameId) return
+		this.canvas.hidden = false
 		this.lastTime = performance.now()
 		this.frameId = requestAnimationFrame((now) => this.frame(now))
 	}
@@ -101,6 +105,7 @@ export class SparkTrail {
 		this.paintSparks()
 
 		const isAlive = this.sparks.length > 0 || this.points.length > 0
+		this.canvas.hidden = !isAlive
 		this.frameId = isAlive
 			? requestAnimationFrame((next) => this.frame(next))
 			: 0
