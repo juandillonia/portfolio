@@ -1,0 +1,44 @@
+name: Desplegar la web
+
+# El servidor y la clave están en los secretos del repositorio.
+on:
+    push:
+        branches: [main]
+        paths-ignore: ["**.md"]
+    workflow_dispatch:
+
+concurrency:
+    group: deploy-web
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+
+jobs:
+    deploy:
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: npm
+            - run: npm ci
+            - run: npm test
+            - name: Compilar
+              run: npm run build && tar -czf web.tgz -C dist .
+            - name: Subir y activar
+              env:
+                  HOST: ${{ secrets.DEPLOY_HOST }}
+                  SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+                  KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+              run: |
+                  install -m 700 -d ~/.ssh
+                  printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy
+                  printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' \
+                      > ~/.ssh/known_hosts
+                  chmod 600 ~/.ssh/deploy
+                  ssh -i ~/.ssh/deploy -o BatchMode=yes \
+                      -o StrictHostKeyChecking=yes \
+                      "portfolio@$HOST" < web.tgz

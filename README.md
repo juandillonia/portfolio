@@ -84,6 +84,12 @@ Si la API vive en otro dominio, definí `VITE_API_URL` antes de compilar.
 TypeScript queda en la versión 6 porque `vue-tsc` todavía no es compatible
 con la 7.
 
+## Despliegue
+
+**Actions → Desplegar la web** prueba, compila y sube el sitio. El servidor
+guarda las últimas 5 versiones. La preparación del servidor está en `deploy/`
+de [portfoliogo](https://github.com/juandillonia/portfoliogo).
+
 ## Créditos
 
 - Homenaje de un fan, sin relación con los dueños de la saga. No usa música,
