@@ -95,4 +95,14 @@ const { language, text, toggleLanguage } = useLanguage()
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
+
+@media (width < 30rem) {
+	.top-bar {
+		gap: 0.5rem;
+	}
+
+	.top-bar__item {
+		font-size: 1rem;
+	}
+}
 </style>
