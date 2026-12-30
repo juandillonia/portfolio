@@ -98,7 +98,7 @@ const { language, text, toggleLanguage } = useLanguage()
 
 @media (width < 30rem) {
 	.top-bar {
-		gap: 0.5rem;
+		gap: 0.25rem;
 	}
 
 	.top-bar__item {
