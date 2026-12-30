@@ -544,6 +544,7 @@ export class Experience {
 		this.frameCosts.length = 0
 		if (typical <= SLOW_FRAME || this.pixelRatio <= MIN_PIXEL_RATIO) return
 
+		this.post.simplify()
 		// El costo va con la cantidad de píxeles: ancho por alto.
 		const ideal = Math.sqrt(GOOD_FRAME / typical)
 		this.pixelRatio = Math.max(

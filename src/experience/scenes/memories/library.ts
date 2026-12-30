@@ -27,7 +27,7 @@ import { turnSmooth } from '../../objects/lathe'
 import { createRug } from '../../objects/rug'
 import type { Project } from '../../../content/types'
 import type { MemoryWorld } from '../stage'
-import { MagicBook } from './magic-book'
+import { createPageLight, MagicBook } from './magic-book'
 
 const STOP_SPACING = 3.1
 /** Los libros flotan a un lado y al otro del pasillo. */
@@ -50,6 +50,7 @@ export class Library implements MemoryWorld {
 	private stops: number
 	private books: MagicBook[]
 	private candles!: Candles
+	private pageLight = createPageLight()
 	private travelingLights = new THREE.Group()
 	private dimmer: LightDimmer
 	private length: number
@@ -121,7 +122,10 @@ export class Library implements MemoryWorld {
 	update(dt: number) {
 		this.dimmer.update()
 		this.candles.update()
-		for (const book of this.books) book.update(dt)
+		for (const book of this.books) {
+			book.update(dt)
+			book.shine(this.pageLight)
+		}
 	}
 
 	private get centerZ() {
@@ -214,6 +218,7 @@ export class Library implements MemoryWorld {
 		}
 		this.scene.add(
 			mergeStatic(furniture),
+			// Los libros van primero: tapan casi todo el mueble de atrás.
 			createShelvedBooks([...shelves, ...this.floorPiles()], 99),
 			new Candles(flames, { flameSize: 0.2 }).group,
 		)
@@ -278,14 +283,14 @@ export class Library implements MemoryWorld {
 			shadowSize: quality.shadowSize,
 		})
 		this.scene.add(
+			this.pageLight,
 			above,
 			new THREE.HemisphereLight(0x3a3f5c, 0x3a1d08, 0.45),
 		)
 		// Las luces acompañan a la cámara: así alcanza con pocas.
 		this.travelingLights.add(
-			createFireLight(-1.7, 3.7, 1.6, 30, 9),
-			createFireLight(1.7, 3.9, -2.6, 30, 9),
-			createFireLight(-1.7, 3.7, -7.5, 30, 9),
+			createFireLight(-1.5, 3.7, 0.8, 38, 10),
+			createFireLight(1.5, 3.9, -6, 38, 11),
 		)
 		this.scene.add(this.travelingLights)
 		for (const { x, z } of this.hotspots) {

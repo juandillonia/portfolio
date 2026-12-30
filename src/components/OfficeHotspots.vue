@@ -2,6 +2,7 @@
 import type { ComponentPublicInstance } from 'vue'
 import { useJourney } from '../composables/use-journey'
 import { useLanguage } from '../composables/use-language'
+import { HAS_KEYBOARD } from '../composables/use-walk-keys'
 import type { MemoryId } from '../content/types'
 import type { HotspotId } from '../experience/experience'
 
@@ -45,7 +46,10 @@ function track(id: HotspotId) {
 		</div>
 		<p class="hotspots__hint">
 			{{ text.officeHint }}
-			<span>{{ text.wandHint }}</span>
+			<span>
+				{{ text.wandHint
+				}}<template v-if="HAS_KEYBOARD">. {{ text.walkKeys }}</template>
+			</span>
 		</p>
 	</section>
 </template>

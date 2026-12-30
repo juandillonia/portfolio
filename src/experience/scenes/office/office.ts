@@ -40,7 +40,7 @@ const DAIS_HEIGHT = 0.3
 /** Forma y color de la pócima que guarda cada recuerdo. */
 const POTIONS: Record<MemoryId, { shape: VialShape; color: number }> = {
 	experience: { shape: 'flask', color: 0x2f7fd8 },
-	projects: { shape: 'decanter', color: 0xe88a1e },
+	projects: { shape: 'decanter', color: 0xffb52e },
 	hobbies: { shape: 'amphora', color: 0x1fae70 },
 	about: { shape: 'phial', color: 0x8a4fe0 },
 }
@@ -223,8 +223,7 @@ export class Office implements Stage {
 			chandelier,
 			chandelier.target,
 			new THREE.HemisphereLight(0x33486a, 0x1c1209, 0.4),
-			createFireLight(-2, 1.9, -4.3, 7, 8),
-			createFireLight(2, 1.9, -4.3, 7, 8),
+			createFireLight(0, 2.1, -3.9, 13, 9),
 			createFireLight(-3.4, 1.7, -0.2, 5, 7),
 		)
 	}

@@ -24,7 +24,7 @@ export interface Quality {
 
 const HIGH: Quality = {
 	name: 'high',
-	maxPixelRatio: 1.75,
+	maxPixelRatio: 1.5,
 	antialiasSamples: 4,
 	textureSize: 1024,
 	shadowSize: 2048,

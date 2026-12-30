@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { ComponentPublicInstance } from 'vue'
 import { useJourney } from '../../composables/use-journey'
 import { useLanguage } from '../../composables/use-language'
+import { HAS_KEYBOARD } from '../../composables/use-walk-keys'
 import type { HotspotId } from '../../experience/experience'
 import ArrowButton from './ArrowButton.vue'
 import MemorySheet from './MemorySheet.vue'
@@ -50,7 +51,11 @@ const skills = computed(() =>
 const canWalk = computed(() => LONG_MEMORIES.includes(memoryId.value ?? ''))
 
 const hint = computed(() => {
-	if (stop.value === null) return text.value.memoryHints[memoryId.value!]
+	if (stop.value === null) {
+		const invitation = text.value.memoryHints[memoryId.value!]
+		if (!HAS_KEYBOARD) return invitation
+		return `${invitation}. ${text.value.walkKeys}`
+	}
 	if (memoryId.value === 'hobbies') return text.value.patronusHint
 	const isStars = memoryId.value === 'about' && stop.value === 1
 	return isStars ? text.value.starsHint : ''

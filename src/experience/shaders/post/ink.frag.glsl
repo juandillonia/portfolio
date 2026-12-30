@@ -17,10 +17,12 @@ vec3 inkWorld(vec2 p) {
 	dir.xy = turn * dir.xy;
 	vec3 color = vec3(0.);
 	float clear = 1.;
-	float jitter = hash21(gl_FragCoord.xy + time);
+	// Ruido parejo entre vecinos: al agrandar la imagen no deja grano.
+	float jitter =
+	    fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))));
 	for (int i = 0; i < SMOKE_STEPS; i++) {
 		float depth =
-		    .35 + (float(i) + jitter * .8) * (6.5 / float(SMOKE_STEPS));
+		    .35 + (float(i) + jitter * .5) * (6.5 / float(SMOKE_STEPS));
 		vec3 at = dir * depth;
 		float around = length(at.xy);
 		vec3 s = vec3(at.xy * 1.1, at.z * .55 + fall * 1.6);
@@ -39,7 +41,7 @@ vec3 inkWorld(vec2 p) {
 		clear *= 1. - min(a, 1.);
 	}
 	color += clear * vec3(.07, .15, .19) * exp(-length(p) * 3.);
-	return color;
+	return color * .62;
 }
 
 void main() {

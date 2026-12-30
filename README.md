@@ -36,6 +36,7 @@ src/
 │   └── api.ts          Pedidos al backend
 ├── composables/    Estado que comparten los componentes
 │   ├── use-journey.ts  En qué lugar está la persona y a dónde puede ir
+│   ├── use-walk-keys.ts Caminar con W y S
 │   └── use-language.ts Idioma elegido
 ├── components/     Interfaz en Vue, encima del 3D
 │   ├── memory/         Panel de cada recuerdo

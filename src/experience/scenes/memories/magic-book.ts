@@ -18,6 +18,16 @@ const COVERS = [
 const GOLD = '#d6a84e'
 
 /**
+ * Luz que sale de las páginas. Alcanza con una para todos los libros, porque
+ * se abre uno por vez: cada luz de más encarece toda la escena.
+ */
+export function createPageLight() {
+	const light = new THREE.PointLight(0xffd08a, 0, 5, 1.6)
+	light.userData.manual = true
+	return light
+}
+
+/**
  * Libro encantado. Cerrado muestra su tapa; al abrirse, las hojas pasan
  * solas y sale luz de adentro.
  */
@@ -35,7 +45,6 @@ export class MagicBook {
 	private backCover = new THREE.Group()
 	private pages: THREE.Mesh[] = []
 	private book = new THREE.Group()
-	private glow = new THREE.PointLight(0xffd08a, 0, 5, 1.6)
 	private sparks: THREE.Points
 
 	constructor(
@@ -44,8 +53,6 @@ export class MagicBook {
 	) {
 		this.buildCovers(title)
 		this.buildPages()
-		this.glow.userData.manual = true
-		this.glow.position.set(0, 0, 0.6)
 		this.sparks = createMotes({
 			count: 90,
 			area: [1.5, 1.6, 0.9],
@@ -55,7 +62,7 @@ export class MagicBook {
 			glow: 1.3,
 		})
 		this.book.add(this.frontCover, this.backCover)
-		this.object.add(this.book, this.glow, this.sparks)
+		this.object.add(this.book, this.sparks)
 	}
 
 	update(dt: number) {
@@ -80,9 +87,16 @@ export class MagicBook {
 			(1 - open) * (0.3 + Math.sin(time * 0.5) * 0.2) + this.lean.x,
 			Math.sin(time * 0.6) * 0.03,
 		)
-		this.glow.intensity = open * 0.9
 		this.sparks.visible = open > 0.05
 		this.sparks.scale.setScalar(0.4 + open * 0.6)
+	}
+
+	/** Pone la luz de las páginas delante de este libro, si está abierto. */
+	shine(light: THREE.PointLight) {
+		if (this.openness < 0.02) return
+		light.position.set(0, 0, 0.6)
+		this.object.localToWorld(light.position)
+		light.intensity = this.openness * 0.9
 	}
 
 	lookToward(ray: THREE.Ray) {

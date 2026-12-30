@@ -9,6 +9,8 @@ const WALK_KEYS: Record<string, number> = {
 	arrowdown: -1,
 }
 
+/** Los celulares y las tablets no tienen teclado a mano. */
+export const HAS_KEYBOARD = matchMedia('(hover: hover)').matches
 /** Pasos por segundo. */
 const SPEED = 0.7
 

@@ -18,6 +18,7 @@ import type { Quality } from './quality'
 const SHADE_REACH = 0.55
 /** El humo es suave: alcanza con calcularlo a un tercio del tamaño. */
 const SMOKE_SCALE = 0.34
+const INK_SCALE = 0.45
 
 /**
  * Cadena de imagen, como en el cine: se filma la escena, se le suma la
@@ -85,13 +86,18 @@ export class PostProcessing {
 		this.composer.addPass(this.finish)
 	}
 
+	/** Saca el desenfoque de lente: lo primero que se resigna si va lento. */
+	simplify() {
+		this.lens.uniforms.aperture!.value = 0
+	}
+
 	resize(width: number, height: number, pixelRatio: number) {
 		const fullWidth = Math.floor(width * pixelRatio)
 		const fullHeight = Math.floor(height * pixelRatio)
 		this.film.setSize(fullWidth, fullHeight)
 		this.occlusion.setSize(fullWidth, fullHeight, 0.5)
 		this.veil.setSize(fullWidth, fullHeight, SMOKE_SCALE)
-		this.ink.setSize(fullWidth, fullHeight, SMOKE_SCALE)
+		this.ink.setSize(fullWidth, fullHeight, INK_SCALE)
 		for (const { uniforms } of [this.occlusion, this.lens]) {
 			uniforms.texel!.value.set(1 / fullWidth, 1 / fullHeight)
 		}

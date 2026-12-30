@@ -17,6 +17,11 @@ export interface DiveContext {
 	showOffice: () => void
 }
 
+/** Velocidad general: con 1 la inmersión dura casi 13 segundos. */
+const PACE = 1.25
+/** Cuánto suben los otros frascos para despejar el pensadero. */
+const MAKE_ROOM = 2.2
+
 /** Tomas de cámara de la inmersión. */
 const BY_THE_VIAL = [0, 2.3, 4.05] as const
 const ABOVE_BASIN = [0, 3.35, 1.75] as const
@@ -38,7 +43,7 @@ export function diveIn(context: DiveContext, id: MemoryId) {
 	const { pensieve, strand } = office
 	const pour = { head: 0, tail: 0, ink: 0, memory: 0 }
 	const { effects } = post
-	const timeline = gsap.timeline()
+	const timeline = gsap.timeline().timeScale(PACE)
 
 	timeline.eventCallback('onUpdate', () => {
 		strand.draw(vial.mouth, pensieve.surfaceCenter, pour.head, pour.tail)
@@ -95,6 +100,16 @@ export function diveIn(context: DiveContext, id: MemoryId) {
 		.to(vial, { fill: 0, duration: 1.9, ease: 'power1.in' }, 4)
 		.call(() => audio.play('pour'), undefined, 4)
 
+	for (const other of office.vials.values()) {
+		if (other === vial) continue
+		const y = other.object.position.y + MAKE_ROOM
+		timeline.to(
+			other.object.position,
+			{ y, duration: 1.5, ease: 'power2.in' },
+			2.2,
+		)
+	}
+
 	// 2. La tinta y el recuerdo en la superficie.
 	timeline
 		.call(() => pensieve.ripple(0.5, 0.5, 1), undefined, 5)
@@ -129,7 +144,7 @@ export function diveIn(context: DiveContext, id: MemoryId) {
 		.to(effects, { ink: 0, duration: 2.4, ease: 'power1.inOut' }, 10.45)
 		.call(() => audio.play('arrive'), undefined, 10.45)
 		.to(rig, { parallax: 1, duration: 1.2 }, 11.25)
-		.call(() => restoreBasin(office, id))
+		.call(() => restoreBasin(office))
 
 	return { timeline, memoryMix: () => pour.memory }
 }
@@ -185,14 +200,15 @@ function fadeThroughInk(
 	return { timeline, memoryMix: () => 0 }
 }
 
-/** Deja el pensadero y el frasco listos para la próxima vez. */
-function restoreBasin(office: Office, id: MemoryId) {
-	const vial = office.vials.get(id)!
+/** Deja el pensadero y los frascos listos para la próxima vez. */
+function restoreBasin(office: Office) {
 	office.strand.mesh.visible = false
 	office.pensieve.fluid.swirl = 0.35
 	office.pensieve.fluid.inkFade = 0.5
-	vial.object.position.copy(office.vialHome(id))
-	vial.reset()
+	for (const [id, vial] of office.vials) {
+		vial.object.position.copy(office.vialHome(id))
+		vial.reset()
+	}
 }
 
 export function moveTo(

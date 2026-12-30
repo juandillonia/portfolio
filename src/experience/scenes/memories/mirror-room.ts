@@ -32,7 +32,7 @@ import { turnSmooth } from '../../objects/lathe'
 import { Armillary } from '../office/furniture'
 import { PHOTO_URL } from '../../../content/photo'
 import type { MemoryWorld } from '../stage'
-import { MagicBook } from './magic-book'
+import { createPageLight, MagicBook } from './magic-book'
 import { createMirrorFrame } from './mirror-frame'
 
 const MIRROR_WIDTH = 1.9
@@ -69,6 +69,7 @@ export class MirrorRoom implements MemoryWorld {
 	private hoveredStop: number | null = null
 	private armillary = new Armillary()
 	private studies: MagicBook
+	private pageLight = createPageLight()
 	private stars: THREE.Vector3[] = []
 	/** Cuánto se formó la foto dentro del espejo. */
 	private face = { value: 0 }
@@ -116,6 +117,7 @@ export class MirrorRoom implements MemoryWorld {
 			shadowSize: quality.shadowSize,
 		})
 		this.scene.add(
+			this.pageLight,
 			key,
 			key.target,
 			moon,
@@ -180,6 +182,7 @@ export class MirrorRoom implements MemoryWorld {
 	update(dt: number) {
 		this.dimmer.update()
 		this.studies.update(dt)
+		this.studies.shine(this.pageLight)
 		const isCharged =
 			this.openStop === SKILLS_STOP || this.hoveredStop === SKILLS_STOP
 		this.armillary.update(dt * (isCharged ? 9 : 1.5))

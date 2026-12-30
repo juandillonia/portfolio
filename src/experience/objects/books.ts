@@ -65,6 +65,7 @@ export function createShelvedBooks(shelves: Shelf[], seed = 7) {
 		books.setColorAt(index, colors[index]!)
 	})
 	books.receiveShadow = true
+	books.renderOrder = -1
 	books.frustumCulled = false
 	return books
 }

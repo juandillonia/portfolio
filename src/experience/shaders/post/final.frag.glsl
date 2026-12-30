@@ -38,6 +38,17 @@ vec3 film(vec3 color) {
 	return clamp(fromFilm * x, 0., 1.);
 }
 
+// La tinta viene en chico y punteada: se promedia con sus vecinos.
+vec4 softInk(vec2 uv) {
+	vec2 pixel = 1. / vec2(textureSize(tInk, 0));
+	vec4 sum = vec4(0.);
+	for (int i = 0; i < 9; i++) {
+		vec2 step = vec2(float(i % 3) - 1., float(i / 3) - 1.);
+		sum += texture2D(tInk, uv + step * pixel);
+	}
+	return sum / 9.;
+}
+
 void main() {
 	vec2 p = (vUv - .5) * vec2(aspect, 1.);
 	float r = length(p);
@@ -52,7 +63,7 @@ void main() {
 	// Los bordes de un recuerdo nunca terminan de formarse.
 	vec3 veil = texture2D(tVeil, vUv).rgb;
 	float mist = veil.r, curl = veil.g;
-	float edge = smoothstep(.40, .95, r + (mist - .5) * .6) * memory;
+	float edge = smoothstep(.56, 1.12, r + (mist - .5) * .5) * memory;
 	float nearWand = length((vUv - wand) * vec2(aspect, 1.));
 	edge *= 1. - .8 * exp(-nearWand * nearWand * 14.);
 
@@ -70,17 +81,17 @@ void main() {
 
 	float gray = dot(color, vec3(.3, .59, .11));
 	color =
-	    mix(color, mix(vec3(gray), color, .74) * vec3(.90, 1.01, 1.05), memory);
-	color = mix(color, vec3(.004, .011, .015) + .035 * mist * vec3(.5, .8, 1.),
+	    mix(color, mix(vec3(gray), color, .92) * vec3(.97, 1., 1.03), memory);
+	color = mix(color, vec3(.002, .005, .008) + .018 * mist * vec3(.5, .8, 1.),
 	            edge);
 	// Hebras de plata, como las que se vuelcan en el pensadero.
 	float strand = pow(1. - abs(curl * 2. - 1.), 14.) * edge;
-	color += vec3(.42, .62, .80) * strand * .30;
+	color += vec3(.42, .62, .80) * strand * .20;
 	color += vec3(.35, .55, .75) * wave * .45;
 
 	if (ink > .001) {
 		// La tinta entra y se retira como tentáculos, no como un fundido.
-		vec4 world = texture2D(tInk, vUv);
+		vec4 world = softInk(vUv);
 		float n = world.a;
 		float reach =
 		    ink * 1.9 - .35 + (n - .5) * 1.1 - (.8 - r) * .35 * (1. - ink);

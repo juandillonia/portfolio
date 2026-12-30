@@ -43,8 +43,12 @@ void main() {
 	float pick = hash21(floor(cell) + seed);
 	pearls = smoothstep(.20, .06, length(inside)) * step(.80, pick) * bubbles;
 
-	vec3 body = color * (.035 + .30 * pow(facing, 2.2));
-	vec3 light = body + silver * strands * .30 + color * strands * .55;
+	// La luz que cruza el líquido vuelve más saturada y más oscura.
+	vec3 deep = color * color * 1.3;
+	float up = smoothstep(.30, .0, below);
+	vec3 body = deep * (.10 + .42 * pow(facing, 1.6)) * (.55 + .75 * up);
+	vec3 light =
+	    body + color * strands * .42 + silver * strands * strands * .07;
 	light += silver * pearls * .5;
 	// Línea brillante donde el líquido toca el vidrio.
 	light += mix(color, silver, .5) * smoothstep(.011, .0, below) * .9;

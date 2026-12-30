@@ -34,7 +34,10 @@ export function mergeStatic(decor: THREE.Object3D) {
 			const toDecor = fromWorld.clone().multiply(mesh.matrixWorld)
 			return part.applyMatrix4(toDecor)
 		})
-		decor.add(new THREE.Mesh(mergeGeometries(parts), material))
+		const merged = new THREE.Mesh(mergeGeometries(parts), material)
+		// El decorado va último: lo que quede tapado no se calcula.
+		merged.renderOrder = 1
+		decor.add(merged)
 		for (const mesh of meshes) mesh.removeFromParent()
 	}
 	return decor

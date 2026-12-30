@@ -18,7 +18,7 @@ void main() {
 	float r = length(moonAt);
 	color += vec3(1.25, 1.3, 1.35) * smoothstep(.15, .14, r) *
 	         (.55 + .7 * fbm(moonAt * 18.));
-	color += vec3(.25, .38, .62) * .035 / (r * r + .04);
+	color += vec3(.25, .38, .62) * .018 / (r * r + .04);
 	color = mix(color, vec3(.06, .085, .14) * (1. + .9 / (1. + r * 2.)),
 	            clouds * .72);
 	gl_FragColor = vec4(color * (.3 + .7 * light), 1.);

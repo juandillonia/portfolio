@@ -16,7 +16,7 @@ const es = {
 	withSound: 'Con sonido',
 
 	officeHint: 'Elegí un frasco para entrar en el recuerdo',
-	wandHint: 'Caminá con W y S, y dibujá hechizos con la varita',
+	wandHint: 'Podés dibujar hechizos con la varita',
 	memories: {
 		experience: 'Experiencia laboral',
 		projects: 'Proyectos',
@@ -33,11 +33,13 @@ const es = {
 	walkBack: 'Retroceder',
 	walkOn: 'Avanzar',
 	memoryHints: {
-		experience: 'Caminá con W y S, y tocá un estandarte',
-		projects: 'Caminá con W y S, y tocá un libro',
+		experience: 'Recorré el salón y tocá un estandarte',
+		projects: 'Recorré la biblioteca y tocá un libro',
 		hobbies: 'Llamá a un patronus con la varita y tocalo',
 		about: 'Tocá el espejo, la esfera o el libro',
 	},
+	/** Solo se muestra si hay teclado. */
+	walkKeys: 'Con W y S caminás',
 	patronusHint: 'Mové la varita: el patronus te sigue',
 	starsHint: 'Pasá la varita por las estrellas del espejo',
 	whoIAm: 'Quién soy',
@@ -104,7 +106,7 @@ const en: UiText = {
 	withSound: 'With sound',
 
 	officeHint: 'Choose a vial to step into the memory',
-	wandHint: 'Walk with W and S, and draw spells with your wand',
+	wandHint: 'You can draw spells with your wand',
 	memories: {
 		experience: 'Work experience',
 		projects: 'Projects',
@@ -121,11 +123,12 @@ const en: UiText = {
 	walkBack: 'Step back',
 	walkOn: 'Step forward',
 	memoryHints: {
-		experience: 'Walk with W and S, and touch a banner',
-		projects: 'Walk with W and S, and touch a book',
+		experience: 'Walk down the hall and touch a banner',
+		projects: 'Walk through the library and touch a book',
 		hobbies: 'Call a Patronus with your wand and touch it',
 		about: 'Touch the mirror, the sphere or the book',
 	},
+	walkKeys: 'Press W and S to walk',
 	patronusHint: 'Move your wand: the Patronus follows you',
 	starsHint: 'Pass your wand over the stars in the mirror',
 	whoIAm: 'Who I am',

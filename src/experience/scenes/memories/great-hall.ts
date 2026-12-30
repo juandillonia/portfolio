@@ -385,10 +385,9 @@ export class GreatHall implements MemoryWorld {
 			new THREE.HemisphereLight(0x3d5688, 0x3a2010, 0.6),
 		)
 		this.travelingLights.add(
-			createFireLight(-3.6, 5.2, 3.5, 60, 17),
-			createFireLight(3.6, 5.2, 0.5, 60, 17),
-			createFireLight(-3.6, 5.2, -6, 60, 17),
-			createFireLight(3.6, 5.2, -10, 60, 17),
+			createFireLight(-3.4, 5.2, 2.5, 75, 18),
+			createFireLight(3.4, 5.2, -2, 75, 18),
+			createFireLight(-2.4, 5.2, -10, 80, 19),
 		)
 		this.scene.add(this.travelingLights)
 	}
