@@ -3,7 +3,13 @@ import type { Language } from './types'
 /** Textos de la interfaz en español. El inglés debe tener las mismas claves. */
 const es = {
 	skipToScroll: 'Versión de lectura',
-	backToCastle: 'Volver a la experiencia',
+	back: 'Volver',
+	/** Se lee a continuación de "Volver". */
+	backTo: {
+		castle: 'a la experiencia',
+		office: 'al despacho',
+		memory: 'al recorrido',
+	},
 	otherLanguage: 'English',
 	soundOn: 'Activar sonido',
 	soundOff: 'Silenciar',
@@ -26,8 +32,6 @@ const es = {
 	owl: 'Enviar una lechuza',
 	skip: 'Acelerar',
 
-	leaveMemory: 'Salir del recuerdo',
-	backToMemory: 'Seguir explorando',
 	previous: 'Anterior',
 	next: 'Siguiente',
 	walkBack: 'Retroceder',
@@ -59,7 +63,6 @@ const es = {
 	letterEmail: 'Tu mail, para responderte',
 	letterSend: 'Lacrar y enviar',
 	letterSending: 'Lacrando…',
-	letterCancel: 'Guardar para después',
 	letterSent: 'Tu lechuza está en camino.',
 	letterSentDetail: 'La carta le llega a Juan Cruz por mail.',
 	letterPreview: 'Vista previa: esta carta no se envía.',
@@ -94,7 +97,12 @@ export type UiText = typeof es
 
 const en: UiText = {
 	skipToScroll: 'Reading version',
-	backToCastle: 'Back to the experience',
+	back: 'Back',
+	backTo: {
+		castle: 'to the experience',
+		office: 'to the office',
+		memory: 'to the memory',
+	},
 	otherLanguage: 'Español',
 	soundOn: 'Turn sound on',
 	soundOff: 'Mute',
@@ -117,8 +125,6 @@ const en: UiText = {
 	owl: 'Send an owl',
 	skip: 'Speed up',
 
-	leaveMemory: 'Leave the memory',
-	backToMemory: 'Keep exploring',
 	previous: 'Previous',
 	next: 'Next',
 	walkBack: 'Step back',
@@ -149,7 +155,6 @@ const en: UiText = {
 	letterEmail: 'Your email, so I can write back',
 	letterSend: 'Seal and send',
 	letterSending: 'Sealing…',
-	letterCancel: 'Save for later',
 	letterSent: 'Your owl is on its way.',
 	letterSentDetail: 'Juan Cruz receives the letter by email.',
 	letterPreview: 'Preview: this letter is not sent.',

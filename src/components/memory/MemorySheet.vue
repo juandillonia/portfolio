@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useJourney } from '../../composables/use-journey'
 import { useLanguage } from '../../composables/use-language'
+import AppIcon from '../ui/AppIcon.vue'
 import AboutStop from './AboutStop.vue'
 import ArrowButton from './ArrowButton.vue'
 import ExperienceStop from './ExperienceStop.vue'
@@ -56,8 +57,13 @@ watch(stop, (index) => {
 				:disabled="isLast"
 				@click="openStop(current + 1)"
 			/>
-			<button type="button" class="ink-button" @click="closeStop">
-				{{ text.backToMemory }}
+			<button
+				type="button"
+				class="button button--secondary sheet__close"
+				@click="closeStop"
+			>
+				<AppIcon name="close" />
+				{{ text.close }}
 			</button>
 		</footer>
 	</div>
@@ -66,8 +72,6 @@ watch(stop, (index) => {
 <style scoped src="../../styles/parchment.css"></style>
 <style scoped>
 .sheet {
-	--arrow-ground: transparent;
-
 	position: absolute;
 	top: calc(50% + 1.75rem);
 	right: var(--edge);
@@ -95,7 +99,7 @@ watch(stop, (index) => {
 	padding-top: 1.25rem;
 }
 
-.sheet__footer .ink-button {
+.sheet__close {
 	margin-left: auto;
 }
 

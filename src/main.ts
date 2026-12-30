@@ -5,6 +5,7 @@ import '@fontsource/im-fell-english/latin-400-italic.css'
 import '@fontsource/pinyon-script/latin-400.css'
 import '@fontsource-variable/eb-garamond'
 import './styles/base.css'
+import './styles/buttons.css'
 import { createApp } from 'vue'
 import App from './App.vue'
 

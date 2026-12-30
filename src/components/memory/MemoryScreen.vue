@@ -21,9 +21,7 @@ const {
 	portfolio,
 	experience,
 	openStop,
-	closeStop,
 	walk,
-	leaveMemory,
 } = useJourney()
 const { text, translate } = useLanguage()
 
@@ -72,14 +70,9 @@ function handleWheel(event: WheelEvent) {
 }
 
 function handleKey(event: KeyboardEvent) {
-	const isReading = stop.value !== null
-	if (event.key === 'Escape') {
-		if (isReading) closeStop()
-		else void leaveMemory()
-	}
-	if (!isReading) return
-	if (event.key === 'ArrowRight') openStop(stop.value! + 1)
-	if (event.key === 'ArrowLeft') openStop(stop.value! - 1)
+	if (stop.value === null) return
+	if (event.key === 'ArrowRight') openStop(stop.value + 1)
+	if (event.key === 'ArrowLeft') openStop(stop.value - 1)
 }
 
 onMounted(() => {
@@ -105,7 +98,7 @@ onBeforeUnmount(() => {
 			>
 				<button
 					type="button"
-					class="label memory__label"
+					class="choice memory__label"
 					:tabindex="stop === null ? 0 : -1"
 					@click="openStop(index)"
 					@focus="experience?.highlightStop(index)"
@@ -120,7 +113,7 @@ onBeforeUnmount(() => {
 			:ref="track('detail')"
 			class="memory__spot"
 		>
-			<p class="label memory__detail">{{ skills[detail ?? 0] }}</p>
+			<p class="caption memory__detail">{{ skills[detail ?? 0] }}</p>
 		</div>
 
 		<Transition name="sheet">
@@ -128,29 +121,20 @@ onBeforeUnmount(() => {
 		</Transition>
 
 		<footer class="memory__footer" :class="{ 'is-reading': stop !== null }">
-			<p v-if="hint" class="label memory__hint">{{ hint }}</p>
-			<div v-if="stop === null" class="memory__actions">
-				<template v-if="canWalk">
-					<ArrowButton
-						direction="down"
-						:label="text.walkBack"
-						:disabled="steps <= 0"
-						@click="walk(-1)"
-					/>
-					<ArrowButton
-						direction="up"
-						:label="text.walkOn"
-						:disabled="steps >= stopCount - 1"
-						@click="walk(1)"
-					/>
-				</template>
-				<button
-					type="button"
-					class="silver-button"
-					@click="leaveMemory"
-				>
-					{{ text.leaveMemory }}
-				</button>
+			<p v-if="hint" class="caption memory__hint">{{ hint }}</p>
+			<div v-if="stop === null && canWalk" class="memory__actions">
+				<ArrowButton
+					direction="down"
+					:label="text.walkBack"
+					:disabled="steps <= 0"
+					@click="walk(-1)"
+				/>
+				<ArrowButton
+					direction="up"
+					:label="text.walkOn"
+					:disabled="steps >= stopCount - 1"
+					@click="walk(1)"
+				/>
 			</div>
 		</footer>
 	</section>

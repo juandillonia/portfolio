@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useJourney } from '../composables/use-journey'
 import { useLanguage } from '../composables/use-language'
+import AppIcon from './ui/AppIcon.vue'
 import { SPELLS, type Spell, type SpellId } from '../experience/spells/spells'
 
 const emit = defineEmits<{ close: [] }>()
@@ -27,12 +28,19 @@ onMounted(() => dialog.value!.show())
 			ref="dialog"
 			class="book parchment"
 			aria-labelledby="book-title"
-			@keydown.esc="emit('close')"
 		>
 			<header class="book__header">
 				<h2 id="book-title" class="book__title">
 					{{ text.spellBook }}
 				</h2>
+				<button
+					type="button"
+					class="button button--secondary book__close"
+					@click="emit('close')"
+				>
+					<AppIcon name="close" />
+					{{ text.close }}
+				</button>
 				<p>{{ text.spellsIntro }}</p>
 			</header>
 			<ul class="book__spells">
@@ -59,13 +67,6 @@ onMounted(() => dialog.value!.show())
 			</ul>
 			<footer class="book__footer">
 				<small>{{ text.credits }}</small>
-				<button
-					type="button"
-					class="book__close"
-					@click="emit('close')"
-				>
-					{{ text.close }}
-				</button>
 			</footer>
 		</dialog>
 	</div>
@@ -96,9 +97,16 @@ onMounted(() => dialog.value!.show())
 	font: 700 clamp(1.5rem, 3vw, 2.1rem) / 1.2 var(--font-title);
 }
 
+.book__header {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	gap: 0.4rem 1rem;
+}
+
 .book__header p {
+	grid-column: 1 / -1;
 	max-width: 58ch;
-	margin-top: 0.4rem;
 }
 
 .book__spells {
@@ -143,25 +151,10 @@ onMounted(() => dialog.value!.show())
 	fill: var(--wax);
 }
 
-.book__footer {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.75rem 2rem;
-}
-
 .book__footer small {
-	flex: 1 1 18rem;
+	display: block;
 	font-size: 0.92rem;
 	line-height: 1.35;
 	color: rgb(51 32 13 / 82%);
-}
-
-.book__close {
-	min-height: 2.75rem;
-	padding: 0 1rem;
-	text-decoration: underline;
-	text-underline-offset: 0.3em;
 }
 </style>

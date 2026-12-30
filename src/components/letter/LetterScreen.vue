@@ -8,7 +8,7 @@ import SealedLetter from './SealedLetter.vue'
 const STAMP_TIME = 1500
 const TAKE_OFF_TIME = 2600
 
-const { closeLetter, dispatchOwl, experience } = useJourney()
+const { dispatchOwl, experience } = useJourney()
 const isSealing = ref(false)
 
 function sealLetter() {
@@ -22,7 +22,7 @@ function sealLetter() {
 	<section class="letter-screen">
 		<SealedLetter v-if="isSealing" />
 		<div v-else class="letter-screen__sheet parchment">
-			<LetterForm can-cancel @sent="sealLetter" @cancel="closeLetter" />
+			<LetterForm @sent="sealLetter" />
 		</div>
 	</section>
 </template>

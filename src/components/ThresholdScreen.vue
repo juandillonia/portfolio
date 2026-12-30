@@ -14,7 +14,7 @@ const { text, translate } = useLanguage()
 
 		<button
 			v-if="isReady"
-			class="threshold__lumos"
+			class="button button--primary threshold__lumos"
 			type="button"
 			@click="enterCastle(!isMuted)"
 		>
@@ -74,32 +74,20 @@ const { text, translate } = useLanguage()
 	text-wrap: balance;
 }
 
-.threshold__lumos,
-.threshold__loading {
-	min-height: 5rem;
-	margin-top: 0.75rem;
-	padding: 0 2.5rem;
-	font: 700 clamp(2.4rem, 5vw, 3.4rem) / 5rem var(--font-title);
-}
-
 .threshold__lumos {
+	min-height: 4.25rem;
+	margin: 1.25rem 0 0.75rem;
+	padding: 0 3.25rem;
+	font: 700 clamp(1.9rem, 4vw, 2.5rem) / 1 var(--font-title);
 	pointer-events: auto;
-	color: #fff;
-	text-shadow:
-		0 0 0.35em rgb(190 222 255 / 85%),
-		0 0 1.2em rgb(110 170 240 / 75%);
 	animation: lumos-pulse 3.2s ease-in-out infinite;
-	transition: letter-spacing 0.6s;
-}
-
-.threshold__lumos:hover {
-	letter-spacing: 0.12em;
 }
 
 .threshold__loading {
-	font: italic 400 1.25rem / 5rem var(--font-old);
+	height: 6.25rem;
+	font: italic 400 1.25rem / 6.25rem var(--font-old);
 	color: var(--silver-dim);
-	animation: lumos-pulse 1.8s ease-in-out infinite;
+	animation: loading-pulse 1.8s ease-in-out infinite;
 }
 
 .threshold__hint {
@@ -128,7 +116,14 @@ const { text, translate } = useLanguage()
 	accent-color: var(--moon);
 }
 
+/* La luz del botón respira, sin apagar el texto. */
 @keyframes lumos-pulse {
+	50% {
+		box-shadow: 0 0 3rem 0.4rem rgb(150 200 255 / 60%);
+	}
+}
+
+@keyframes loading-pulse {
 	50% {
 		opacity: 0.6;
 	}

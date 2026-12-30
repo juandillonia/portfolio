@@ -3,6 +3,7 @@ import type { ComponentPublicInstance } from 'vue'
 import { useJourney } from '../composables/use-journey'
 import { useLanguage } from '../composables/use-language'
 import { HAS_KEYBOARD } from '../composables/use-walk-keys'
+import AppIcon from './ui/AppIcon.vue'
 import type { MemoryId } from '../content/types'
 import type { HotspotId } from '../experience/experience'
 
@@ -36,12 +37,15 @@ function track(id: HotspotId) {
 				@focus="experience.highlightVial(id)"
 				@blur="experience.highlightVial(null)"
 			>
-				<span class="label">{{ text.memories[id] }}</span>
+				<span class="choice">{{ text.memories[id] }}</span>
 			</button>
 		</div>
 		<div :ref="track('owl')" class="hotspot hotspot--owl">
 			<button type="button" class="hotspot__button" @click="openLetter">
-				<span class="label">{{ text.owl }}</span>
+				<span class="button button--primary">
+					<AppIcon name="letter" />
+					{{ text.owl }}
+				</span>
 			</button>
 		</div>
 		<p class="hotspots__hint">
@@ -91,18 +95,20 @@ function track(id: HotspotId) {
 	padding-top: 9rem;
 }
 
+/* La lechuza está cerca del borde: el botón se corre para entrar. */
+@media (width < 40rem) {
+	.hotspot--owl .hotspot__button {
+		transform: translateX(-72%);
+	}
+
+	.hotspot--owl .button {
+		padding-inline: 1.1rem;
+		font-size: 1.15rem;
+	}
+}
+
 .is-visible .hotspot__button {
 	pointer-events: auto;
-}
-
-.hotspot__button .label {
-	display: block;
-}
-
-.hotspot__button:hover .label,
-.hotspot__button:focus-visible .label {
-	background: rgb(32 62 94 / 92%);
-	box-shadow: 0 0 1.8rem 0.4rem rgb(120 180 240 / 45%);
 }
 
 .hotspots__hint {

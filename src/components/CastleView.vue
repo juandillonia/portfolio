@@ -13,13 +13,17 @@ import TopBar from './TopBar.vue'
 import WandLayer from './wand/WandLayer.vue'
 
 const canvas = ref<HTMLCanvasElement>()
-const isBookOpen = ref(false)
-const { place, experience, portfolio, isReady } = useJourney()
+const { place, experience, portfolio, isReady, isBookOpen, closeBook, goBack } =
+	useJourney()
 const { text, language } = useLanguage()
 useWalkKeys()
 
 function handleResize() {
 	experience.value?.resize()
+}
+
+function handleKey(event: KeyboardEvent) {
+	if (event.key === 'Escape') goBack()
 }
 
 onMounted(async () => {
@@ -28,6 +32,7 @@ onMounted(async () => {
 	experience.value = new Experience(canvas.value!, portfolio.value)
 	experience.value.audio.setLanguage(language.value)
 	window.addEventListener('resize', handleResize)
+	window.addEventListener('keydown', handleKey)
 	await experience.value.load()
 	isReady.value = true
 })
@@ -37,6 +42,7 @@ watch(language, (value) => experience.value?.audio.setLanguage(value))
 
 onBeforeUnmount(() => {
 	window.removeEventListener('resize', handleResize)
+	window.removeEventListener('keydown', handleKey)
 	experience.value?.setPaused(true)
 })
 </script>
@@ -57,14 +63,14 @@ onBeforeUnmount(() => {
 			<LetterScreen v-if="place === 'letter'" />
 		</Transition>
 		<Transition name="fade">
-			<SpellBook v-if="isBookOpen" @close="isBookOpen = false" />
+			<SpellBook v-if="isBookOpen" @close="closeBook" />
 		</Transition>
 
-		<TopBar @open-spells="isBookOpen = true" />
+		<TopBar />
 		<Transition name="fade">
 			<button
 				v-if="place === 'traveling'"
-				class="silver-button castle__skip"
+				class="button button--secondary castle__skip"
 				type="button"
 				@click="experience?.hurry()"
 			>

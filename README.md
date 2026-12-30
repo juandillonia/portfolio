@@ -40,6 +40,7 @@ src/
 │   ├── use-walk-keys.ts Caminar con W y S
 │   └── use-language.ts Idioma elegido
 ├── components/     Interfaz en Vue, encima del 3D
+│   ├── ui/             Botón "Volver" e íconos
 │   ├── memory/         Panel de cada recuerdo
 │   ├── letter/         Carta para la lechuza
 │   └── wand/           Varita, chispas y trazos
@@ -53,7 +54,7 @@ src/
 │   ├── spells/         Hechizos y lectura de los gestos
 │   ├── audio/          Sonidos, generados en el momento
 │   └── shaders/        Código de la placa de video (GLSL)
-└── styles/         Estilos compartidos
+└── styles/         Estilos compartidos; los botones, en buttons.css
 ```
 
 ## Cómo cambiar algo

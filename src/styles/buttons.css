@@ -1,0 +1,86 @@
+/*
+ * Jerarquía de botones. Se elige una clase según la importancia:
+ *
+ *   button--primary    Lo más importante de la pantalla. Uno solo, relleno.
+ *   button--secondary  Otras acciones. Contorno.
+ *   button--quiet      Utilidades: idioma, sonido, ayuda. Solo texto.
+ *
+ * Los colores cambian solos cuando el botón está sobre un pergamino.
+ */
+.button {
+	--fill: linear-gradient(#f3f8fd, #bcd6ef);
+	--on-fill: #0b1826;
+	--fill-shadow: 0 0 1.5rem rgb(140 190 245 / 45%);
+	--line: rgb(156 199 240 / 60%);
+	--ground: rgb(5 11 17 / 78%);
+	--ground-hover: rgb(40 70 100 / 85%);
+
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.55em;
+	min-width: 2.75rem;
+	min-height: 2.75rem;
+	padding: 0.4rem 1.25rem;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	font: 500 1.15rem / 1.2 var(--font-body);
+	white-space: nowrap;
+	text-decoration: none;
+	transition:
+		background-color 0.25s,
+		border-color 0.25s,
+		filter 0.25s;
+}
+
+.parchment .button {
+	--fill: linear-gradient(#a81d24, var(--wax));
+	--on-fill: #fdf1e2;
+	--fill-shadow: 0 0.2rem 0.6rem rgb(60 10 5 / 40%);
+	--line: rgb(80 48 16 / 70%);
+	--ground: transparent;
+	--ground-hover: rgb(90 55 20 / 16%);
+}
+
+.button--primary {
+	min-height: 3.25rem;
+	padding-inline: 1.75rem;
+	background: var(--fill);
+	box-shadow: var(--fill-shadow);
+	color: var(--on-fill);
+	font-size: 1.25rem;
+	font-weight: 700;
+}
+
+.button--primary:hover {
+	filter: brightness(1.12);
+}
+
+.button--secondary {
+	border-color: var(--line);
+	background-color: var(--ground);
+}
+
+.button--quiet {
+	padding-inline: 0.6rem;
+	text-decoration: underline transparent;
+	text-underline-offset: 0.35em;
+}
+
+.button--secondary:hover,
+.button--quiet:hover {
+	background-color: var(--ground-hover);
+}
+
+/* Redondo, para una flecha. */
+.button--round {
+	width: 3rem;
+	height: 3rem;
+	padding: 0;
+}
+
+.button:disabled {
+	opacity: 0.35;
+	filter: none;
+	cursor: default;
+}

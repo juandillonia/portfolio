@@ -4,7 +4,7 @@ import type { MemoryId } from '../content/types'
 import type { Experience } from '../experience/experience'
 import type { SpellId } from '../experience/spells/spells'
 import { findPage } from '../seo/pages'
-import { setPage, setPath } from './site-path'
+import { closeLayer, isOpen, openLayer, setPage, setPath } from './site-path'
 import { useLanguage } from './use-language'
 
 /**
@@ -28,6 +28,7 @@ const memoryId = ref<MemoryId | null>(null)
 const stop = ref<number | null>(null)
 /** Cuánto se caminó dentro del recuerdo. */
 const steps = ref(0)
+const isBookOpen = ref(false)
 /** El sonido viene marcado; recién suena después del primer clic. */
 const isMuted = ref(false)
 const isReady = ref(false)
@@ -69,14 +70,18 @@ export function useJourney() {
 		stop.value = null
 		steps.value = 0
 		setPage(id, language.value)
+		openLayer('memory', leaveMemory)
 		await experience.value!.enterMemory(id)
 		place.value = 'memory'
+		// Pidió volver mientras caía: sale apenas llega.
+		if (!isOpen('memory')) await leaveMemory()
 	}
 
 	async function leaveMemory() {
-		if (place.value !== 'memory') return
+		if (place.value !== 'memory') return experience.value!.hurry()
 		place.value = 'traveling'
 		stop.value = null
+		closeLayer('memory')
 		setPage('home', language.value)
 		await experience.value!.leaveMemory()
 		memoryId.value = null
@@ -92,10 +97,13 @@ export function useJourney() {
 		steps.value = index
 		experience.value!.setProgress(index)
 		experience.value!.openMemoryStop(index)
+		openLayer('stop', closeStop)
 	}
 
 	function closeStop() {
+		if (stop.value === null) return
 		stop.value = null
+		closeLayer('stop')
 		experience.value!.openMemoryStop(null)
 	}
 
@@ -113,10 +121,12 @@ export function useJourney() {
 		if (place.value !== 'office') return
 		place.value = 'letter'
 		setPath(LETTER_PATH)
+		openLayer('letter', closeLetter)
 		await experience.value!.approachOwl()
 	}
 
 	async function closeLetter() {
+		closeLayer('letter')
 		setPage('home', language.value)
 		place.value = 'office'
 		await experience.value!.goHome()
@@ -124,6 +134,7 @@ export function useJourney() {
 
 	/** La carta ya salió hacia el servidor: ahora parte la lechuza. */
 	async function dispatchOwl() {
+		closeLayer('letter')
 		setPage('home', language.value)
 		place.value = 'traveling'
 		await experience.value!.dispatchOwl()
@@ -156,15 +167,38 @@ export function useJourney() {
 	}
 
 	function openScroll() {
+		closeLayer('memory')
+		closeLayer('letter')
 		place.value = 'scroll'
 		setPath(SCROLL_PATH)
+		openLayer('scroll', closeScroll)
 		experience.value?.setPaused(true)
 	}
 
 	/** Vuelve de la versión de lectura al punto de partida. */
 	function closeScroll() {
 		setPage('home', language.value)
-		location.reload()
+		// Recarga después de que cambie la dirección.
+		queueMicrotask(() => location.reload())
+	}
+
+	function openBook() {
+		isBookOpen.value = true
+		openLayer('book', closeBook)
+	}
+
+	function closeBook() {
+		isBookOpen.value = false
+		closeLayer('book')
+	}
+
+	/** Un paso atrás: cierra lo último que se abrió. */
+	function goBack() {
+		if (isBookOpen.value) return closeBook()
+		if (place.value === 'scroll') return closeScroll()
+		if (place.value === 'letter') return void closeLetter()
+		if (stop.value !== null) return closeStop()
+		if (place.value === 'memory') void leaveMemory()
 	}
 
 	/** Si se entró por un enlace directo, continúa hasta ese lugar. */
@@ -182,6 +216,7 @@ export function useJourney() {
 		stop,
 		steps,
 		stopCount,
+		isBookOpen,
 		isMuted,
 		isReady,
 		experience,
@@ -199,6 +234,8 @@ export function useJourney() {
 		castSpell,
 		setMuted,
 		openScroll,
-		closeScroll,
+		openBook,
+		closeBook,
+		goBack,
 	}
 }

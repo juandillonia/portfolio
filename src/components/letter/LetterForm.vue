@@ -2,11 +2,11 @@
 import { computed, ref } from 'vue'
 import { useLanguage } from '../../composables/use-language'
 import { IS_PREVIEW, sendLetter } from '../../content/api'
+import AppIcon from '../ui/AppIcon.vue'
 
 const MIN_MESSAGE = 10
 
-defineProps<{ canCancel?: boolean }>()
-const emit = defineEmits<{ sent: []; cancel: [] }>()
+const emit = defineEmits<{ sent: [] }>()
 
 const { language, text } = useLanguage()
 
@@ -51,12 +51,7 @@ async function submit() {
 </script>
 
 <template>
-	<form
-		class="letter"
-		novalidate
-		@submit.prevent="submit"
-		@keydown.esc="emit('cancel')"
-	>
+	<form class="letter" novalidate @submit.prevent="submit">
 		<h2 class="letter__title">{{ text.letterTitle }}</h2>
 		<p class="letter__greeting">{{ text.letterGreeting }}</p>
 
@@ -116,19 +111,14 @@ async function submit() {
 
 		<p class="letter__error" role="alert">{{ failure }}</p>
 		<p v-if="IS_PREVIEW">{{ text.letterPreview }}</p>
-		<div class="letter__actions">
-			<button type="submit" class="letter__send" :disabled="isSending">
-				{{ isSending ? text.letterSending : text.letterSend }}
-			</button>
-			<button
-				v-if="canCancel"
-				type="button"
-				class="letter__cancel"
-				@click="emit('cancel')"
-			>
-				{{ text.letterCancel }}
-			</button>
-		</div>
+		<button
+			type="submit"
+			class="button button--primary"
+			:disabled="isSending"
+		>
+			<AppIcon name="letter" />
+			{{ isSending ? text.letterSending : text.letterSend }}
+		</button>
 	</form>
 </template>
 
@@ -193,39 +183,6 @@ async function submit() {
 	font-size: 1rem;
 	line-height: 1.4;
 	color: #7a0a10;
-}
-
-.letter__actions {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 0.75rem 1.5rem;
-}
-
-.letter__send {
-	min-height: 3rem;
-	padding: 0 1.6rem;
-	border-radius: 999px;
-	color: #fbeee0;
-	background: radial-gradient(circle at 35% 25%, #b8262c, var(--wax) 65%);
-	box-shadow:
-		inset 0 -3px 6px rgb(40 0 0 / 55%),
-		inset 0 2px 4px rgb(255 190 170 / 35%);
-	transition: filter 0.3s;
-}
-
-.letter__send:hover {
-	filter: brightness(1.18);
-}
-
-.letter__send:disabled {
-	filter: saturate(0.5);
-}
-
-.letter__cancel {
-	min-height: 2.75rem;
-	text-decoration: underline;
-	text-underline-offset: 0.3em;
 }
 
 @media (max-width: 899px) {

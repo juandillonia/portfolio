@@ -15,7 +15,7 @@ const isCode = computed(() => props.project.url.includes('github.com'))
 			<h2 class="stop__title">{{ translate(project.name) }}</h2>
 			<a
 				v-if="project.url"
-				class="ink-button"
+				class="button button--primary"
 				:href="project.url"
 				target="_blank"
 				rel="noopener"

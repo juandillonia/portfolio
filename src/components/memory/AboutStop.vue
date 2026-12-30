@@ -40,19 +40,19 @@ const { language, text, translate } = useLanguage()
 		</p>
 		<div class="about__links">
 			<a
-				class="ink-button"
+				v-if="loaded.isOnline"
+				class="button button--primary"
+				:href="cvUrl(language)"
+			>
+				{{ text.downloadCv }}
+			</a>
+			<a
+				class="button button--secondary"
 				:href="portfolio.profile.linkedin"
 				target="_blank"
 				rel="noopener"
 			>
 				LinkedIn
-			</a>
-			<a
-				v-if="loaded.isOnline"
-				class="ink-button"
-				:href="cvUrl(language)"
-			>
-				{{ text.downloadCv }}
 			</a>
 		</div>
 	</article>
@@ -95,6 +95,7 @@ const { language, text, translate } = useLanguage()
 
 .about__links {
 	display: flex;
+	align-items: center;
 	flex-wrap: wrap;
 	gap: 0.75rem;
 }

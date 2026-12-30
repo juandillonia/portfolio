@@ -4,11 +4,12 @@ import { useJourney } from '../composables/use-journey'
 import { useLanguage } from '../composables/use-language'
 import { cvUrl } from '../content/api'
 import { PHOTO_URL } from '../content/photo'
+import BackButton from './ui/BackButton.vue'
 import LetterForm from './letter/LetterForm.vue'
 
 defineProps<{ canShow3d: boolean }>()
 
-const { portfolio, loaded, closeScroll } = useJourney()
+const { portfolio, loaded } = useJourney()
 const { language, text, translate, toggleLanguage } = useLanguage()
 const wasSent = ref(false)
 </script>
@@ -16,11 +17,10 @@ const wasSent = ref(false)
 <template>
 	<div class="scroll">
 		<nav class="scroll__nav">
-			<button v-if="canShow3d" type="button" @click="closeScroll">
-				{{ text.backToCastle }}
-			</button>
+			<BackButton v-if="canShow3d" />
 			<button
 				type="button"
+				class="button button--quiet"
 				:lang="language === 'es' ? 'en' : 'es'"
 				@click="toggleLanguage"
 			>
@@ -52,13 +52,19 @@ const wasSent = ref(false)
 				</p>
 				<p class="scroll__links">
 					<a
+						v-if="loaded.isOnline"
+						class="button button--primary"
+						:href="cvUrl(language)"
+					>
+						{{ text.downloadCv }}
+					</a>
+					<a
+						class="button button--secondary"
 						:href="portfolio.profile.linkedin"
 						target="_blank"
 						rel="noopener"
-						>LinkedIn</a
 					>
-					<a v-if="loaded.isOnline" :href="cvUrl(language)">
-						{{ text.downloadCv }}
+						LinkedIn
 					</a>
 				</p>
 			</header>
@@ -156,16 +162,23 @@ const wasSent = ref(false)
 }
 
 .scroll__nav {
+	position: sticky;
+	top: 0;
+	z-index: 1;
 	display: flex;
-	justify-content: space-between;
+	align-items: center;
 	max-width: 52rem;
 	min-height: 3.75rem;
 	margin: auto;
+	pointer-events: none;
 }
 
-.scroll__nav button {
-	text-decoration: underline;
-	text-underline-offset: 0.3em;
+.scroll__nav .button {
+	pointer-events: auto;
+}
+
+.scroll__nav .button--quiet {
+	margin-left: auto;
 }
 
 .scroll__sheet {
@@ -202,7 +215,9 @@ const wasSent = ref(false)
 .scroll__links {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.25rem 1.5rem;
+	align-items: center;
+	gap: 0.75rem;
+	margin-top: 1rem;
 }
 
 .scroll__sheet h2 {

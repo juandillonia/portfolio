@@ -90,56 +90,16 @@ a {
 	white-space: nowrap;
 }
 
-/* Botón de plata: contorno fino que se ilumina. */
-.silver-button {
+/* Objeto de la escena que se puede tocar: contorno claro y punto de luz. */
+.choice {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.6em;
-	min-height: 3rem;
-	padding: 0.45rem 1.4rem;
-	border: 1px solid rgb(156 199 240 / 45%);
+	min-height: 2.75rem;
+	padding: 0.35rem 1.1rem;
+	border: 1px solid rgb(156 199 240 / 60%);
 	border-radius: 999px;
-	background: rgb(5 11 17 / 78%);
-	font-size: 1.2rem;
-	white-space: nowrap;
-	text-decoration: none;
-	transition:
-		border-color 0.3s,
-		box-shadow 0.3s,
-		background 0.3s;
-}
-
-.silver-button:hover {
-	border-color: var(--moon);
-	background: rgb(40 70 100 / 45%);
-	box-shadow: 0 0 1.6rem rgb(120 180 240 / 30%);
-}
-
-/* Botón de tinta, para usar sobre pergamino. */
-.ink-button {
-	display: inline-flex;
-	align-items: center;
-	min-height: 3rem;
-	padding: 0.4rem 1.4rem;
-	border-radius: 999px;
-	background: var(--sepia);
-	color: #f6e9c8;
-	font-size: 1.2rem;
-	font-weight: 500;
-	text-decoration: none;
-	transition: background 0.3s;
-}
-
-.ink-button:hover {
-	background: var(--wax);
-}
-
-/* Cartel sobre la escena: fondo oscuro para que siempre se lea. */
-.label {
-	padding: 0.4rem 1.1rem 0.5rem;
-	border-radius: 999px;
-	background: rgb(5 11 17 / 78%);
-	box-shadow: 0 0 1.4rem 0.3rem rgb(5 11 17 / 55%);
+	background: rgb(5 11 17 / 82%);
 	color: #f2f7fb;
 	font-size: 1.3rem;
 	font-weight: 500;
@@ -150,10 +110,41 @@ a {
 		box-shadow 0.3s;
 }
 
-button.label:hover,
-button.label:focus-visible {
+.choice::before {
+	content: '';
+	width: 0.45em;
+	height: 0.45em;
+	border-radius: 50%;
+	background: var(--moon);
+	box-shadow: 0 0 0.6em var(--moon);
+}
+
+/* En el celular van más juntos. */
+@media (width < 40rem) {
+	.choice {
+		padding-inline: 0.8rem;
+		font-size: 1.1rem;
+	}
+
+	.choice::before {
+		display: none;
+	}
+}
+
+.choice:hover,
+.choice:focus-visible,
+button:is(:hover, :focus-visible) > .choice {
 	background: rgb(32 62 94 / 92%);
 	box-shadow: 0 0 1.8rem 0.4rem rgb(120 180 240 / 45%);
+}
+
+/* Ayuda sobre la escena. No es un botón, así que no lo parece. */
+.caption {
+	font: italic 400 1.25rem / 1.35 var(--font-old);
+	text-shadow:
+		0 0 0.3rem #000,
+		0 0 0.6rem #000,
+		0 0 1.4rem #000;
 }
 
 .fade-enter-active,
